@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         크랙 장기기억 OOC 삽입기
 // @namespace    https://github.com/hawguking/Crack-Longterm-OOC-Inserter
-// @version      1.0.0
+// @version      1.2.0
 // @description  현재 채팅의 장기기억을 검색·선택하여 채팅 입력칸 끝에 OOC 형식으로 삽입합니다.
 // @author       Hawguking
 // @homepageURL  https://github.com/hawguking/Crack-Longterm-OOC-Inserter
@@ -21,8 +21,13 @@
     const PANEL_ID = `${SCRIPT_ID}-panel`;
     const STYLE_ID = `${SCRIPT_ID}-style`;
     const API_BASE = 'https://crack-api.wrtn.ai/crack-gen/v3/chats';
-    const SETTINGS_STORAGE_KEY = `${SCRIPT_ID}:ooc-prefix`;
+    const PREFIX_STORAGE_KEY = `${SCRIPT_ID}:ooc-prefix`;
+    const SUFFIX_STORAGE_KEY = `${SCRIPT_ID}:ooc-suffix`;
+    const PAGE_SIZE_STORAGE_KEY = `${SCRIPT_ID}:page-size`;
     const DEFAULT_OOC_PREFIX = 'OOC 다음은 관련 기억임.';
+    const DEFAULT_OOC_SUFFIX = '';
+    const DEFAULT_PAGE_SIZE = 30;
+    const PAGE_SIZE_OPTIONS = [30, 50, 100];
 
     const ROUTE_RETRY_DELAYS = [80, 180, 360, 700, 1200, 2000, 3200, 5000, 7600];
     const TRANSIENT_OBSERVER_MS = 9000;
@@ -42,33 +47,65 @@
         transientObserver: null,
         transientObserverTimer: 0,
         injectRaf: 0,
-        oocPrefix: loadOocPrefix(),
+        oocPrefix: loadTextSetting(PREFIX_STORAGE_KEY, DEFAULT_OOC_PREFIX, false),
+        oocSuffix: loadTextSetting(SUFFIX_STORAGE_KEY, DEFAULT_OOC_SUFFIX, true),
+        pageSize: loadPageSize(),
+        currentPage: 1,
         settingsOpen: false
     };
 
-    function loadOocPrefix() {
+    function normalizeSettingText(value) {
+        // 사용자가 입력한 앞뒤 공백과 줄바꿈을 그대로 보존합니다.
+        return String(value ?? '').replace(/\r\n?/g, '\n');
+    }
+
+    function loadTextSetting(key, defaultValue, allowEmpty) {
         try {
-            const stored = localStorage.getItem(SETTINGS_STORAGE_KEY);
-            return stored && stored.trim() ? stored : DEFAULT_OOC_PREFIX;
+            const stored = localStorage.getItem(key);
+            if (stored === null) return defaultValue;
+            const normalized = normalizeSettingText(stored);
+            if (!allowEmpty && !normalized.trim()) return defaultValue;
+            return normalized;
         } catch (_) {
-            return DEFAULT_OOC_PREFIX;
+            return defaultValue;
         }
     }
 
-    function saveOocPrefix(value) {
-        const normalized = String(value || '').replace(/\r\n?/g, '\n').trim();
-        if (!normalized) throw new Error('삽입 문구를 비워 둘 수 없습니다.');
-        localStorage.setItem(SETTINGS_STORAGE_KEY, normalized);
-        state.oocPrefix = normalized;
-        return normalized;
+    function loadPageSize() {
+        try {
+            const stored = Number(localStorage.getItem(PAGE_SIZE_STORAGE_KEY));
+            return PAGE_SIZE_OPTIONS.includes(stored) ? stored : DEFAULT_PAGE_SIZE;
+        } catch (_) {
+            return DEFAULT_PAGE_SIZE;
+        }
     }
 
-    function resetOocPrefix() {
+    function saveSettings(prefix, suffix, pageSize) {
+        const normalizedPrefix = normalizeSettingText(prefix);
+        const normalizedSuffix = normalizeSettingText(suffix);
+        const normalizedPageSize = Number(pageSize);
+
+        if (!normalizedPrefix.trim()) throw new Error('앞 문구를 비워 둘 수 없습니다.');
+        if (!PAGE_SIZE_OPTIONS.includes(normalizedPageSize)) throw new Error('목록 표시 개수가 올바르지 않습니다.');
+
+        localStorage.setItem(PREFIX_STORAGE_KEY, normalizedPrefix);
+        localStorage.setItem(SUFFIX_STORAGE_KEY, normalizedSuffix);
+        localStorage.setItem(PAGE_SIZE_STORAGE_KEY, String(normalizedPageSize));
+
+        state.oocPrefix = normalizedPrefix;
+        state.oocSuffix = normalizedSuffix;
+        state.pageSize = normalizedPageSize;
+        state.currentPage = 1;
+    }
+
+    function resetTextSettings() {
         try {
-            localStorage.removeItem(SETTINGS_STORAGE_KEY);
+            localStorage.removeItem(PREFIX_STORAGE_KEY);
+            localStorage.removeItem(SUFFIX_STORAGE_KEY);
         } catch (_) {}
+
         state.oocPrefix = DEFAULT_OOC_PREFIX;
-        return state.oocPrefix;
+        state.oocSuffix = DEFAULT_OOC_SUFFIX;
     }
 
     function getUrlKey() {
@@ -297,6 +334,9 @@
                 background: var(--cloi-sub-bg);
             }
             #${PANEL_ID} .cloi-settings-box.cloi-settings-open { display: block; }
+            #${PANEL_ID} .cloi-settings-field + .cloi-settings-field {
+                margin-top: 12px;
+            }
             #${PANEL_ID} .cloi-settings-label {
                 display: block;
                 margin-bottom: 7px;
@@ -317,9 +357,22 @@
                 color: var(--cloi-text);
                 font: 400 12.5px/1.5 inherit;
             }
-            #${PANEL_ID} .cloi-settings-input:focus {
+            #${PANEL_ID} .cloi-settings-input:focus,
+            #${PANEL_ID} .cloi-settings-select:focus {
                 border-color: var(--cloi-accent);
                 box-shadow: 0 0 0 3px rgba(37, 99, 235, .13);
+            }
+            #${PANEL_ID} .cloi-settings-select {
+                display: block;
+                width: 100%;
+                height: 38px;
+                padding: 0 10px;
+                border: 1px solid var(--cloi-border);
+                border-radius: 8px;
+                outline: none;
+                background: var(--cloi-bg);
+                color: var(--cloi-text);
+                font: 500 12.5px/1.4 inherit;
             }
             #${PANEL_ID} .cloi-settings-help {
                 margin: 7px 0 9px;
@@ -364,6 +417,53 @@
                 line-height: 1.55;
                 text-align: center;
                 white-space: pre-wrap;
+            }
+            #${PANEL_ID} .cloi-pagination {
+                flex: 0 0 auto;
+                display: none;
+                align-items: center;
+                justify-content: center;
+                gap: 5px;
+                min-height: 44px;
+                padding: 7px 10px;
+                overflow-x: auto;
+                border-top: 1px solid var(--cloi-border);
+                background: var(--cloi-sub-bg);
+                scrollbar-width: thin;
+            }
+            #${PANEL_ID} .cloi-pagination.cloi-pagination-visible { display: flex; }
+            #${PANEL_ID} .cloi-page-button {
+                flex: 0 0 auto;
+                min-width: 30px;
+                height: 30px;
+                padding: 0 8px;
+                border: 1px solid var(--cloi-border);
+                border-radius: 7px;
+                background: var(--cloi-bg);
+                color: var(--cloi-text);
+                font: 600 11.5px/1 inherit;
+                cursor: pointer;
+            }
+            #${PANEL_ID} .cloi-page-button:hover:not(:disabled) {
+                border-color: var(--cloi-accent);
+                color: var(--cloi-accent);
+            }
+            #${PANEL_ID} .cloi-page-button.cloi-page-active {
+                border-color: var(--cloi-accent);
+                background: var(--cloi-accent);
+                color: #fff;
+                cursor: default;
+            }
+            #${PANEL_ID} .cloi-page-button:disabled {
+                opacity: .42;
+                cursor: not-allowed;
+            }
+            #${PANEL_ID} .cloi-page-ellipsis {
+                flex: 0 0 auto;
+                min-width: 18px;
+                color: var(--cloi-muted);
+                font-size: 12px;
+                text-align: center;
             }
             #${PANEL_ID} .cloi-item {
                 border-bottom: 1px solid var(--cloi-border);
@@ -595,17 +695,34 @@
                     <button class="cloi-settings-toggle" type="button" aria-expanded="false">⚙ 설정</button>
                 </div>
                 <div class="cloi-settings-box" aria-hidden="true">
-                    <label class="cloi-settings-label" for="${SCRIPT_ID}-prefix-input">삽입 안내 문구</label>
-                    <textarea id="${SCRIPT_ID}-prefix-input" class="cloi-settings-input" maxlength="1000" spellcheck="false"></textarea>
-                    <div class="cloi-settings-help">선택한 기억보다 앞에 들어갈 문구입니다. 별표 등 필요한 기호는 문구에 직접 입력하세요.</div>
+                    <div class="cloi-settings-field">
+                        <label class="cloi-settings-label" for="${SCRIPT_ID}-prefix-input">앞 문구</label>
+                        <textarea id="${SCRIPT_ID}-prefix-input" class="cloi-settings-input cloi-prefix-input" maxlength="1000" spellcheck="false"></textarea>
+                        <div class="cloi-settings-help">기억 앞에 그대로 이어 붙습니다. 줄바꿈이 필요하면 문구 끝에서 Enter를 입력하고, 별표 등 기호도 직접 입력하세요.</div>
+                    </div>
+                    <div class="cloi-settings-field">
+                        <label class="cloi-settings-label" for="${SCRIPT_ID}-suffix-input">뒤 문구</label>
+                        <textarea id="${SCRIPT_ID}-suffix-input" class="cloi-settings-input cloi-suffix-input" maxlength="1000" spellcheck="false"></textarea>
+                        <div class="cloi-settings-help">기억 뒤에 그대로 이어 붙습니다. 줄바꿈이 필요하면 문구 앞에서 Enter를 입력하세요. 필요하지 않으면 비워 두세요.</div>
+                    </div>
+                    <div class="cloi-settings-field">
+                        <label class="cloi-settings-label" for="${SCRIPT_ID}-page-size">목록 표시 단위</label>
+                        <select id="${SCRIPT_ID}-page-size" class="cloi-settings-select cloi-page-size">
+                            <option value="30">30개씩</option>
+                            <option value="50">50개씩</option>
+                            <option value="100">100개씩</option>
+                        </select>
+                        <div class="cloi-settings-help">한 페이지에 표시할 기억 개수입니다. 페이지 번호를 눌러 다음 목록으로 이동합니다.</div>
+                    </div>
                     <div class="cloi-settings-actions">
-                        <button class="cloi-settings-action cloi-settings-reset" type="button">기본값</button>
+                        <button class="cloi-settings-action cloi-settings-reset" type="button">초기화</button>
                         <button class="cloi-settings-action cloi-settings-cancel" type="button">취소</button>
                         <button class="cloi-settings-action cloi-settings-save" type="button">저장</button>
                     </div>
                 </div>
             </div>
             <div class="cloi-list"></div>
+            <nav class="cloi-pagination" aria-label="장기기억 페이지"></nav>
             <div class="cloi-footer">
                 <div class="cloi-count">0개 선택</div>
                 <button class="cloi-insert" type="button" disabled>삽입</button>
@@ -615,21 +732,29 @@
         panel.addEventListener('pointerdown', event => event.stopPropagation());
         panel.querySelector('.cloi-search').addEventListener('input', event => {
             state.query = event.target.value;
+            state.currentPage = 1;
+            const list = panel.querySelector('.cloi-list');
+            if (list) list.scrollTop = 0;
             renderList();
         });
         panel.querySelector('.cloi-settings-toggle').addEventListener('click', toggleSettings);
         panel.querySelector('.cloi-settings-save').addEventListener('click', saveSettingsFromPanel);
         panel.querySelector('.cloi-settings-cancel').addEventListener('click', closeSettings);
         panel.querySelector('.cloi-settings-reset').addEventListener('click', () => {
-            const value = resetOocPrefix();
-            panel.querySelector('.cloi-settings-input').value = value;
-            showToast('삽입 문구를 기본값으로 되돌렸습니다.');
+            const preservedPageSize = state.pageSize;
+            resetTextSettings();
+            fillSettingsInputs(panel);
+            const pageSizeSelect = panel.querySelector('.cloi-page-size');
+            if (pageSizeSelect) pageSizeSelect.value = String(preservedPageSize);
+            showToast('앞·뒤 문구만 기본값으로 되돌렸습니다. 목록 표시 단위는 유지됩니다.');
         });
-        panel.querySelector('.cloi-settings-input').addEventListener('keydown', event => {
-            if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-                event.preventDefault();
-                saveSettingsFromPanel();
-            }
+        panel.querySelectorAll('.cloi-settings-input').forEach(input => {
+            input.addEventListener('keydown', event => {
+                if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                    event.preventDefault();
+                    saveSettingsFromPanel();
+                }
+            });
         });
         panel.querySelector('.cloi-insert').addEventListener('click', insertSelectedMemories);
 
@@ -638,13 +763,23 @@
         return panel;
     }
 
+    function fillSettingsInputs(panel = state.panel) {
+        if (!panel) return;
+        const prefixInput = panel.querySelector('.cloi-prefix-input');
+        const suffixInput = panel.querySelector('.cloi-suffix-input');
+        const pageSizeSelect = panel.querySelector('.cloi-page-size');
+        if (prefixInput) prefixInput.value = state.oocPrefix;
+        if (suffixInput) suffixInput.value = state.oocSuffix;
+        if (pageSizeSelect) pageSizeSelect.value = String(state.pageSize);
+    }
+
     function openSettings() {
         const panel = createPanel();
         const box = panel.querySelector('.cloi-settings-box');
         const toggle = panel.querySelector('.cloi-settings-toggle');
-        const input = panel.querySelector('.cloi-settings-input');
+        const input = panel.querySelector('.cloi-prefix-input');
         state.settingsOpen = true;
-        input.value = state.oocPrefix;
+        fillSettingsInputs(panel);
         box.classList.add('cloi-settings-open');
         box.setAttribute('aria-hidden', 'false');
         toggle.setAttribute('aria-expanded', 'true');
@@ -673,16 +808,24 @@
     }
 
     function saveSettingsFromPanel() {
-        const input = state.panel?.querySelector('.cloi-settings-input');
-        if (!input) return;
+        const panel = state.panel;
+        const prefixInput = panel?.querySelector('.cloi-prefix-input');
+        const suffixInput = panel?.querySelector('.cloi-suffix-input');
+        const pageSizeSelect = panel?.querySelector('.cloi-page-size');
+        if (!prefixInput || !suffixInput || !pageSizeSelect) return;
+
         try {
-            saveOocPrefix(input.value);
-            input.value = state.oocPrefix;
+            saveSettings(prefixInput.value, suffixInput.value, pageSizeSelect.value);
+            fillSettingsInputs(panel);
+            state.currentPage = 1;
+            const list = panel.querySelector('.cloi-list');
+            if (list) list.scrollTop = 0;
+            renderList();
             closeSettings();
-            showToast('삽입 문구를 저장했습니다.');
+            showToast('앞·뒤 문구와 목록 표시 단위를 저장했습니다.');
         } catch (error) {
             showToast(error.message, true);
-            input.focus();
+            prefixInput.focus();
         }
     }
 
@@ -766,6 +909,7 @@
         positionPanel();
 
         state.query = '';
+        state.currentPage = 1;
         closeSettings();
         state.selectedIds.clear();
         state.expandedIds.clear();
@@ -793,10 +937,117 @@
         const query = normalizeSearchText(state.query.trim());
         if (!query) return state.summaries;
 
-        return state.summaries.filter(item => {
-            const haystack = normalizeSearchText(`${item.title}\n${item.summary}`);
-            return haystack.includes(query);
-        });
+        const titleMatches = [];
+        const bodyMatches = [];
+
+        for (const item of state.summaries) {
+            const title = normalizeSearchText(item.title);
+            const summary = normalizeSearchText(item.summary);
+            if (title.includes(query)) titleMatches.push(item);
+            else if (summary.includes(query)) bodyMatches.push(item);
+        }
+
+        return [...titleMatches, ...bodyMatches];
+    }
+
+    function getPageCount(itemCount) {
+        return Math.max(1, Math.ceil(itemCount / state.pageSize));
+    }
+
+    function clampCurrentPage(itemCount) {
+        const totalPages = getPageCount(itemCount);
+        state.currentPage = Math.min(Math.max(1, state.currentPage), totalPages);
+        return totalPages;
+    }
+
+    function getPaginationItems(currentPage, totalPages) {
+        if (totalPages <= 7) {
+            return Array.from({ length: totalPages }, (_, index) => index + 1);
+        }
+
+        let start = Math.max(2, currentPage - 2);
+        let end = Math.min(totalPages - 1, currentPage + 2);
+
+        if (currentPage <= 4) end = Math.min(totalPages - 1, 6);
+        if (currentPage >= totalPages - 3) start = Math.max(2, totalPages - 5);
+
+        const items = [1];
+        if (start > 2) items.push('ellipsis-left');
+        for (let page = start; page <= end; page += 1) items.push(page);
+        if (end < totalPages - 1) items.push('ellipsis-right');
+        items.push(totalPages);
+        return items;
+    }
+
+    function goToPage(page) {
+        const filteredCount = getFilteredSummaries().length;
+        const totalPages = getPageCount(filteredCount);
+        const nextPage = Math.min(Math.max(1, Number(page) || 1), totalPages);
+        if (nextPage === state.currentPage) return;
+
+        state.currentPage = nextPage;
+        renderList();
+        const list = state.panel?.querySelector('.cloi-list');
+        if (list) list.scrollTop = 0;
+    }
+
+    function createPageButton(label, page, options = {}) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'cloi-page-button';
+        button.textContent = label;
+        button.disabled = Boolean(options.disabled);
+        if (options.active) {
+            button.classList.add('cloi-page-active');
+            button.setAttribute('aria-current', 'page');
+        }
+        if (options.ariaLabel) button.setAttribute('aria-label', options.ariaLabel);
+        if (!button.disabled && !options.active) button.addEventListener('click', () => goToPage(page));
+        return button;
+    }
+
+    function renderPagination(filteredCount) {
+        const panel = createPanel();
+        const pagination = panel.querySelector('.cloi-pagination');
+        pagination.replaceChildren();
+
+        if (state.loading || filteredCount === 0) {
+            pagination.classList.remove('cloi-pagination-visible');
+            return;
+        }
+
+        const totalPages = clampCurrentPage(filteredCount);
+        if (totalPages <= 1) {
+            pagination.classList.remove('cloi-pagination-visible');
+            return;
+        }
+
+        pagination.classList.add('cloi-pagination-visible');
+        pagination.appendChild(createPageButton('‹', state.currentPage - 1, {
+            disabled: state.currentPage <= 1,
+            ariaLabel: '이전 페이지'
+        }));
+
+        for (const item of getPaginationItems(state.currentPage, totalPages)) {
+            if (typeof item === 'string') {
+                const ellipsis = document.createElement('span');
+                ellipsis.className = 'cloi-page-ellipsis';
+                ellipsis.textContent = '…';
+                ellipsis.setAttribute('aria-hidden', 'true');
+                pagination.appendChild(ellipsis);
+                continue;
+            }
+
+            pagination.appendChild(createPageButton(String(item), item, {
+                active: item === state.currentPage,
+                ariaLabel: `${item}페이지`
+            }));
+        }
+
+        pagination.appendChild(createPageButton('›', state.currentPage + 1, {
+            disabled: state.currentPage >= totalPages,
+            ariaLabel: '다음 페이지'
+        }));
     }
 
     function renderList(message = null) {
@@ -806,6 +1057,11 @@
         const insertButton = panel.querySelector('.cloi-insert');
 
         list.replaceChildren();
+        let filteredCount = 0;
+        let displayedCount = 0;
+        let rangeStart = 0;
+        let rangeEnd = 0;
+        let totalPages = 1;
 
         if (message) {
             const stateBox = document.createElement('div');
@@ -814,6 +1070,13 @@
             list.appendChild(stateBox);
         } else {
             const filtered = getFilteredSummaries();
+            filteredCount = filtered.length;
+            totalPages = clampCurrentPage(filteredCount);
+            rangeStart = (state.currentPage - 1) * state.pageSize;
+            const visible = filtered.slice(rangeStart, rangeStart + state.pageSize);
+            displayedCount = visible.length;
+            rangeEnd = rangeStart + displayedCount;
+
             if (filtered.length === 0) {
                 const empty = document.createElement('div');
                 empty.className = 'cloi-state';
@@ -823,15 +1086,19 @@
                 list.appendChild(empty);
             } else {
                 const fragment = document.createDocumentFragment();
-                for (const item of filtered) fragment.appendChild(createMemoryItem(item));
+                for (const item of visible) fragment.appendChild(createMemoryItem(item));
                 list.appendChild(fragment);
             }
         }
 
+        renderPagination(filteredCount);
+
         const selectedCount = state.selectedIds.size;
         count.textContent = state.loading
             ? '장기기억 불러오는 중'
-            : `${selectedCount}개 선택 · 전체 ${state.summaries.length}개`;
+            : filteredCount > 0
+                ? `${selectedCount}개 선택 · ${state.currentPage}/${totalPages}페이지 · ${rangeStart + 1}-${rangeEnd}/${filteredCount} · 전체 ${state.summaries.length}개`
+                : `${selectedCount}개 선택 · 전체 ${state.summaries.length}개`;
         insertButton.disabled = state.loading || selectedCount === 0;
     }
 
@@ -893,7 +1160,13 @@
         const panel = state.panel;
         if (!panel) return;
         const selectedCount = state.selectedIds.size;
-        panel.querySelector('.cloi-count').textContent = `${selectedCount}개 선택 · 전체 ${state.summaries.length}개`;
+        const filteredCount = getFilteredSummaries().length;
+        const totalPages = clampCurrentPage(filteredCount);
+        const rangeStart = filteredCount > 0 ? (state.currentPage - 1) * state.pageSize : 0;
+        const rangeEnd = Math.min(filteredCount, rangeStart + state.pageSize);
+        panel.querySelector('.cloi-count').textContent = filteredCount > 0
+            ? `${selectedCount}개 선택 · ${state.currentPage}/${totalPages}페이지 · ${rangeStart + 1}-${rangeEnd}/${filteredCount} · 전체 ${state.summaries.length}개`
+            : `${selectedCount}개 선택 · 전체 ${state.summaries.length}개`;
         panel.querySelector('.cloi-insert').disabled = state.loading || selectedCount === 0;
     }
 
@@ -904,6 +1177,7 @@
         const serial = ++state.requestSerial;
         state.loading = true;
         state.summaries = [];
+        state.currentPage = 1;
         renderList('장기기억을 불러오는 중입니다.');
 
         try {
@@ -928,7 +1202,9 @@
             return `[${title}]\n${body}`;
         }).join('\n\n');
 
-        return `${state.oocPrefix}\n${memories}`;
+        // 앞 문구·기억·뒤 문구 사이에 자동 줄바꿈을 넣지 않습니다.
+        // 사용자가 설정란에 입력한 공백과 줄바꿈만 그대로 반영합니다.
+        return `${state.oocPrefix}${memories}${state.oocSuffix}`;
     }
 
     function getExistingInputText(input) {
@@ -1154,6 +1430,7 @@
         ++state.requestSerial;
         state.abortController?.abort();
         state.summaries = [];
+        state.currentPage = 1;
         state.selectedIds.clear();
         state.expandedIds.clear();
         closePanel();
