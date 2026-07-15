@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         크랙 장기기억 OOC 삽입기
 // @namespace    https://github.com/hawguking/Crack-Longterm-OOC-Inserter
-// @version      1.2.0
+// @version      1.3.0
 // @description  현재 채팅의 장기기억을 검색·선택하여 채팅 입력칸 끝에 OOC 형식으로 삽입합니다.
 // @author       Hawguking
 // @homepageURL  https://github.com/hawguking/Crack-Longterm-OOC-Inserter
@@ -24,6 +24,7 @@
     const PREFIX_STORAGE_KEY = `${SCRIPT_ID}:ooc-prefix`;
     const SUFFIX_STORAGE_KEY = `${SCRIPT_ID}:ooc-suffix`;
     const PAGE_SIZE_STORAGE_KEY = `${SCRIPT_ID}:page-size`;
+    const FLATTEN_MEMORIES_STORAGE_KEY = `${SCRIPT_ID}:flatten-memories`;
     const DEFAULT_OOC_PREFIX = 'OOC 다음은 관련 기억임.';
     const DEFAULT_OOC_SUFFIX = '';
     const DEFAULT_PAGE_SIZE = 30;
@@ -50,6 +51,7 @@
         oocPrefix: loadTextSetting(PREFIX_STORAGE_KEY, DEFAULT_OOC_PREFIX, false),
         oocSuffix: loadTextSetting(SUFFIX_STORAGE_KEY, DEFAULT_OOC_SUFFIX, true),
         pageSize: loadPageSize(),
+        flattenMemories: loadBooleanSetting(FLATTEN_MEMORIES_STORAGE_KEY, false),
         currentPage: 1,
         settingsOpen: false
     };
@@ -80,7 +82,17 @@
         }
     }
 
-    function saveSettings(prefix, suffix, pageSize) {
+    function loadBooleanSetting(key, defaultValue) {
+        try {
+            const stored = localStorage.getItem(key);
+            if (stored === null) return defaultValue;
+            return stored === 'true';
+        } catch (_) {
+            return defaultValue;
+        }
+    }
+
+    function saveSettings(prefix, suffix, pageSize, flattenMemories) {
         const normalizedPrefix = normalizeSettingText(prefix);
         const normalizedSuffix = normalizeSettingText(suffix);
         const normalizedPageSize = Number(pageSize);
@@ -91,10 +103,12 @@
         localStorage.setItem(PREFIX_STORAGE_KEY, normalizedPrefix);
         localStorage.setItem(SUFFIX_STORAGE_KEY, normalizedSuffix);
         localStorage.setItem(PAGE_SIZE_STORAGE_KEY, String(normalizedPageSize));
+        localStorage.setItem(FLATTEN_MEMORIES_STORAGE_KEY, String(Boolean(flattenMemories)));
 
         state.oocPrefix = normalizedPrefix;
         state.oocSuffix = normalizedSuffix;
         state.pageSize = normalizedPageSize;
+        state.flattenMemories = Boolean(flattenMemories);
         state.currentPage = 1;
     }
 
@@ -373,6 +387,33 @@
                 background: var(--cloi-bg);
                 color: var(--cloi-text);
                 font: 500 12.5px/1.4 inherit;
+            }
+            #${PANEL_ID} .cloi-settings-toggle-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                min-height: 42px;
+                padding: 8px 10px;
+                border: 1px solid var(--cloi-border);
+                border-radius: 8px;
+                background: var(--cloi-bg);
+                cursor: pointer;
+            }
+            #${PANEL_ID} .cloi-settings-toggle-text {
+                min-width: 0;
+                color: var(--cloi-text);
+                font-size: 12.5px;
+                font-weight: 600;
+                line-height: 1.4;
+            }
+            #${PANEL_ID} .cloi-settings-checkbox {
+                flex: 0 0 auto;
+                width: 18px;
+                height: 18px;
+                margin: 0;
+                accent-color: var(--cloi-accent);
+                cursor: pointer;
             }
             #${PANEL_ID} .cloi-settings-help {
                 margin: 7px 0 9px;
@@ -714,6 +755,14 @@
                         </select>
                         <div class="cloi-settings-help">한 페이지에 표시할 기억 개수입니다. 페이지 번호를 눌러 다음 목록으로 이동합니다.</div>
                     </div>
+                    <div class="cloi-settings-field">
+                        <span class="cloi-settings-label">삽입 형식</span>
+                        <label class="cloi-settings-toggle-row" for="${SCRIPT_ID}-flatten-memories">
+                            <span class="cloi-settings-toggle-text">기억 제목·내용의 줄바꿈 제거</span>
+                            <input id="${SCRIPT_ID}-flatten-memories" class="cloi-settings-checkbox cloi-flatten-memories" type="checkbox">
+                        </label>
+                        <div class="cloi-settings-help">켜면 제목과 본문 안의 줄바꿈을 공백으로 바꾸고 선택한 기억들을 한 줄로 이어 붙입니다. 앞·뒤 문구의 줄바꿈은 유지됩니다.</div>
+                    </div>
                     <div class="cloi-settings-actions">
                         <button class="cloi-settings-action cloi-settings-reset" type="button">초기화</button>
                         <button class="cloi-settings-action cloi-settings-cancel" type="button">취소</button>
@@ -768,9 +817,11 @@
         const prefixInput = panel.querySelector('.cloi-prefix-input');
         const suffixInput = panel.querySelector('.cloi-suffix-input');
         const pageSizeSelect = panel.querySelector('.cloi-page-size');
+        const flattenCheckbox = panel.querySelector('.cloi-flatten-memories');
         if (prefixInput) prefixInput.value = state.oocPrefix;
         if (suffixInput) suffixInput.value = state.oocSuffix;
         if (pageSizeSelect) pageSizeSelect.value = String(state.pageSize);
+        if (flattenCheckbox) flattenCheckbox.checked = state.flattenMemories;
     }
 
     function openSettings() {
@@ -812,17 +863,18 @@
         const prefixInput = panel?.querySelector('.cloi-prefix-input');
         const suffixInput = panel?.querySelector('.cloi-suffix-input');
         const pageSizeSelect = panel?.querySelector('.cloi-page-size');
-        if (!prefixInput || !suffixInput || !pageSizeSelect) return;
+        const flattenCheckbox = panel?.querySelector('.cloi-flatten-memories');
+        if (!prefixInput || !suffixInput || !pageSizeSelect || !flattenCheckbox) return;
 
         try {
-            saveSettings(prefixInput.value, suffixInput.value, pageSizeSelect.value);
+            saveSettings(prefixInput.value, suffixInput.value, pageSizeSelect.value, flattenCheckbox.checked);
             fillSettingsInputs(panel);
             state.currentPage = 1;
             const list = panel.querySelector('.cloi-list');
             if (list) list.scrollTop = 0;
             renderList();
             closeSettings();
-            showToast('앞·뒤 문구와 목록 표시 단위를 저장했습니다.');
+            showToast('앞·뒤 문구, 목록 표시 단위와 삽입 형식을 저장했습니다.');
         } catch (error) {
             showToast(error.message, true);
             prefixInput.focus();
@@ -1195,15 +1247,29 @@
         }
     }
 
-    function formatSelectedMemories(items) {
-        const memories = items.map(item => {
-            const title = item.title || '제목 없음';
-            const body = item.summary || '(내용 없음)';
-            return `[${title}]\n${body}`;
-        }).join('\n\n');
+    function removeLineBreaks(text) {
+        return String(text ?? '')
+            .replace(/\r\n?/g, '\n')
+            .replace(/[ \t]*\n+[ \t]*/g, ' ')
+            .replace(/[ \t]{2,}/g, ' ')
+            .trim();
+    }
 
-        // 앞 문구·기억·뒤 문구 사이에 자동 줄바꿈을 넣지 않습니다.
-        // 사용자가 설정란에 입력한 공백과 줄바꿈만 그대로 반영합니다.
+    function formatSelectedMemories(items) {
+        const memories = state.flattenMemories
+            ? items.map(item => {
+                const title = removeLineBreaks(item.title || '제목 없음');
+                const body = removeLineBreaks(item.summary || '(내용 없음)');
+                return `[${title}] ${body}`;
+            }).join(' ')
+            : items.map(item => {
+                const title = item.title || '제목 없음';
+                const body = item.summary || '(내용 없음)';
+                return `[${title}]\n${body}`;
+            }).join('\n\n');
+
+        // 앞 문구·기억·뒤 문구 사이에는 자동 줄바꿈을 넣지 않습니다.
+        // 줄바꿈 제거 설정은 기억 제목과 본문에만 적용됩니다.
         return `${state.oocPrefix}${memories}${state.oocSuffix}`;
     }
 
