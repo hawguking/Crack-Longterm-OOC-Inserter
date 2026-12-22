@@ -1,14 +1,14 @@
 // ==UserScript==
-// @name         크랙 장기기억 OOC 삽입기
+// @name         Crack RE-Member
 // @namespace    https://github.com/hawguking/Crack-Longterm-OOC-Inserter
-// @version      2.0.0
-// @description  장기기억을 직접 골라 입력창에 넣거나, 대화에 맞는 기억을 자동 선별해 직전 AI 답변에 잠시 넣고 복원합니다.
+// @version      2.1.0
+// @description  장기기억을 직접 골라 OOC로 넣거나, 관련 기억과 채팅방별 지침을 자동으로 주입하고 원문을 복원합니다.
 // @author       Hawguking
 // @homepageURL  https://github.com/hawguking/Crack-Longterm-OOC-Inserter
 // @supportURL   https://github.com/hawguking/Crack-Longterm-OOC-Inserter/issues
 // @updateURL    https://raw.githubusercontent.com/hawguking/Crack-Longterm-OOC-Inserter/main/crack-longterm-ooc-inserter.user.js
 // @downloadURL  https://raw.githubusercontent.com/hawguking/Crack-Longterm-OOC-Inserter/main/crack-longterm-ooc-inserter.user.js
-// @icon         data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzMiAzMiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSIxNiIgZmlsbD0iI2RjNDMyOCIvPjxnIGNvbG9yPSJ3aGl0ZSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0IDQpIj48ZyBzdHJva2Utd2lkdGg9IjEuODUiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTEyIDUuMkMxMiAxIDYgMS4xIDYgNS40QTMuOSAzLjkgMCAwIDAgMyAxMS4xYTQuNCA0LjQgMCAwIDAgMS42IDcuMmMuNyA1LjEgNy40IDQuNiA3LjQuM1ptMCAwQzEyIDEgMTggMS4xIDE4IDUuNGEzLjkgMy45IDAgMCAxIDMgNS43IDQuNCA0LjQgMCAwIDEtMS42IDcuMmMtLjcgNS4xLTcuNCA0LjYtNy40LjMiLz48cGF0aCBkPSJNNiA1LjRjMCAxLjQuOCAyLjQgMiAyLjhNMTggNS40YzAgMS40LS44IDIuNC0yIDIuOE0zIDExLjFjLjYtLjYgMS4zLS45IDIuMi0xTTIxIDExLjFjLS42LS42LTEuMy0uOS0yLjItMU0xMiAxMS43Yy0yIC4xLTMuNyAxLjQtNCAzLjVtNC0zLjVjMiAuMSAzLjcgMS40IDQgMy41Ii8+PC9nPjwvZz48L3N2Zz4=
+// @icon         data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzMiAzMiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSIxNiIgZmlsbD0iI2ZhNTkzYyIvPjxnIGNvbG9yPSJ3aGl0ZSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0IDQpIj48ZyBzdHJva2Utd2lkdGg9IjEuODUiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTEyIDUuMkMxMiAxIDYgMS4xIDYgNS40QTMuOSAzLjkgMCAwIDAgMyAxMS4xYTQuNCA0LjQgMCAwIDAgMS42IDcuMmMuNyA1LjEgNy40IDQuNiA3LjQuM1ptMCAwQzEyIDEgMTggMS4xIDE4IDUuNGEzLjkgMy45IDAgMCAxIDMgNS43IDQuNCA0LjQgMCAwIDEtMS42IDcuMmMtLjcgNS4xLTcuNCA0LjYtNy40LjMiLz48cGF0aCBkPSJNNiA1LjRjMCAxLjQuOCAyLjQgMiAyLjhNMTggNS40YzAgMS40LS44IDIuNC0yIDIuOE0zIDExLjFjLjYtLjYgMS4zLS45IDIuMi0xTTIxIDExLjFjLS42LS42LTEuMy0uOS0yLjItMU0xMiAxMS43Yy0yIC4xLTMuNyAxLjQtNCAzLjVtNC0zLjVjMiAuMSAzLjcgMS40IDQgMy41Ii8+PC9nPjwvZz48L3N2Zz4=
 // @noframes
 // @match        https://crack.wrtn.ai/*
 // @grant        none
@@ -49,7 +49,7 @@
   const wikiBegin='【위키 RP 참고 시작】',wikiEnd='【위키 RP 참고 끝】';
   const oocBegin='【장기기억 OOC 참고 시작】',oocEnd='【장기기억 OOC 참고 끝】';
   const hasNote=text=>[wikiBegin,wikiEnd,oocBegin,oocEnd].some(marker=>text.includes(marker));
-  const upgradeHint='위키 인덱스 1.2.0과 장기기억 OOC 2.0.0 공동 주입판을 설치하고 새로고침해 주세요.';
+  const upgradeHint='위키 인덱스와 Crack RE-Member를 최신 버전으로 업데이트하고 새로고침해 주세요.';
   function incompatible() {
     const peer=tool==='wiki'?'ooc':'wiki';
     const id=peer==='wiki'?'crack-wiki-check':'crack-longterm-ooc-inserter-panel';
@@ -280,8 +280,10 @@
   }
   function freshState(room) {
     const config=room && readPref('settings:'+room.path);
+    const rule=room && readPref('rule:'+room.path);
     return {
-      room,...formatSettings(),limit:intIn(config?.limit,1,Number.MAX_SAFE_INTEGER,3),
+      room,...formatSettings(),custom:rule?.enabled===true,
+      personal:typeof rule?.text==='string'?rule.text:RULE,limit:intIn(config?.limit,1,Number.MAX_SAFE_INTEGER,3),
       recent:intIn(config?.recent,0,20,4),budget:intIn(config?.budget,300,EDIT_CAP,4000),
       tab:'manual',rows:[],index:null,head:'',at:0,query:'',page:1,selected:new Set(),expanded:new Set(),
       only:false,task:null,err:'',hook:null,armed:room && loadBooleanSetting(activeKey(room),false),
@@ -509,7 +511,17 @@
     }
     return [...scores.values()].sort((a,b)=>Number(b.direct)-Number(a.direct)||b.score-a.score||a.row.rank-b.row.rank);
   }
-  const wrap=text=>'\n\n'+OPEN+'\n'+RULE+'\n\n'+text+'\n'+CLOSE;
+  const instruction=s=>s.custom?s.personal.trim():RULE;
+  const wrap=(s,text)=>'\n\n'+OPEN+'\n'+instruction(s)+'\n\n'+text+'\n'+CLOSE;
+  function ruleProblem(s) {
+    const text=instruction(s);
+    if (!text) return '내 지침을 작성하거나 기본 지침을 선택해 주세요.';
+    if (s.custom && s.personal.length>6000) return '지침은 6,000자까지 저장할 수 있습니다.';
+    if (hasNote(text)) return '지침에서 위키와 장기기억 참고 구분 문구를 지워 주세요.';
+    if (wrap(s,s.oocPrefix+s.oocSuffix).length>=s.budget)
+      return '지침과 앞뒤 문구만으로 추가 분량 상한에 도달합니다. 문구를 줄이거나 상한을 늘려 주세요.';
+    return '';
+  }
   const emptyPlan=(reason='일치하는 기억이 없습니다.')=>({chosen:[],extra:'',reason});
   function hasManualBlock(s,input) {
     if (input.includes(OPEN)||input.includes(WIKI_OPEN)) return true;
@@ -521,10 +533,12 @@
   function plan(s,turn,history=[],available=EDIT_CAP) {
     if (!s.index?.n) return emptyPlan('저장된 장기기억이 없습니다.');
     if (hasManualBlock(s,turn)) return emptyPlan('직접 넣은 OOC를 우선합니다.');
+    const problem=ruleProblem(s);
+    if (problem) return emptyPlan(problem);
     const matches=ranked(s,turn,history);
     if (!matches.length) return emptyPlan();
     const chosen=[],used=new Set();
-    let left=Math.min(s.budget,available)-wrap(s.oocPrefix+s.oocSuffix).length, skipped=0;
+    let left=Math.min(s.budget,available)-wrap(s,s.oocPrefix+s.oocSuffix).length, skipped=0;
     for (const hit of matches) {
       if (chosen.length>=s.limit) break;
       if (hit.score<matches[0].score*(matches[0].direct && !hit.direct ? .36 : .28)) continue;
@@ -540,7 +554,7 @@
     }
     if (!chosen.length) return emptyPlan(skipped?'공간이 부족해 기억을 넣지 않습니다.':'넣을 수 있는 기억이 없습니다.');
     const byTime=chosen.map(x=>x.row).sort((a,b)=>b.rank-a.rank);
-    const extra=wrap(formatSelectedMemories(byTime,s));
+    const extra=wrap(s,formatSelectedMemories(byTime,s));
     insist(extra.length<=available && extra.length<=s.budget,'장기기억 분량을 확인해 주세요.');
     return {chosen,extra,reason:skipped?'분량을 넘는 기억 '+fmt(skipped)+'개 제외':''};
   }
@@ -1415,7 +1429,7 @@
 
   const host=document.createElement('div');
   host.id=PANEL_ID;
-  host.dataset.oocVersion='2.0.0';
+  host.dataset.oocVersion='2.1.0';
   const root=host.attachShadow({mode:'open'});
   const $=id=>root.getElementById(id);
   const items=sel=>Array.from(root.querySelectorAll(sel));
@@ -1449,9 +1463,14 @@
   button.style.cssText='position:relative;display:inline-flex;align-items:center;justify-content:center;border:0;padding:0;width:28px;min-width:28px;height:28px;flex:0 0 28px;border-radius:9999px;line-height:1;cursor:pointer;touch-action:manipulation;align-self:center;transition:filter .15s;';
   button.innerHTML=icon('memory',19)+'<i hidden aria-hidden="true" style="position:absolute;top:-2px;right:-2px;width:10px;height:10px;border-radius:50%;border:1.5px solid white;box-sizing:border-box"></i>';
   const badge=button.querySelector('i');
-  button.onmouseenter=()=>button.style.filter='brightness(.9)';
+  button.onmouseenter=()=>button.style.filter='brightness(1.08)';
   button.onmouseleave=()=>button.style.filter='';
-  function colorButton(color,on) {button.style.background=color;button.style.color=on;}
+  function colorButton(color,on) {
+    button.style.background=color;
+    button.style.backgroundImage='linear-gradient(176deg,#ffffff2e 0%,#ffffff09 44%,#00000009 100%)';
+    button.style.color=on;
+    button.style.boxShadow='inset 0 1px 0 #ffffff4d,inset 0 -1px 0 #00000013,0 2px 4px #0002';
+  }
   const stepper=(id,name,min,max,value)=>`<div class="stepper">
    <button data-for="${id}" data-step="-1" aria-label="${name} 줄이기">−</button>
    <input type="number" id="${id}" inputmode="numeric" aria-label="${name}" min="${min}" ${max?'max="'+max+'"':''} step="1" value="${value}">
@@ -1464,9 +1483,9 @@
     </g></svg>`;
   root.innerHTML=`<style>:host{all:initial!important;position:fixed!important;inset:0!important;pointer-events:none!important;isolation:isolate;z-index:2147483645!important;display:block!important;direction:ltr!important}
 *,*:before,*:after{box-sizing:border-box} [hidden]{display:none!important}
-aside,output{font:var(--sz,15px)/1.53 var(--font,system-ui);letter-spacing:-.018em;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
-aside{position:absolute;inset:0 0 0 auto;display:flex;flex-direction:column;pointer-events:auto;background:var(--paper);width:min(100vw,var(--width,440px));height:100%;border-left:1px solid var(--line);box-shadow:-5px 0 22px #0001;animation:slide .19s ease-out;container-type:inline-size;--pad:22px}
-:host([data-side=left]) aside{inset:0 auto 0 0;border:0;border-right:1px solid var(--line);box-shadow:5px 0 22px #0001;--from:-100%}
+aside,output{font:var(--sz,15px)/1.55 var(--font,system-ui);letter-spacing:-.015em;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
+aside{position:absolute;inset:0 0 0 auto;display:flex;flex-direction:column;pointer-events:auto;background:var(--paper);width:min(100vw,var(--width,440px));height:100%;border-left:1px solid var(--line);box-shadow:var(--shadow);animation:slide .16s ease-out;container-type:inline-size;--pad:22px}
+:host([data-side=left]) aside{inset:0 auto 0 0;border:0;border-right:1px solid var(--line);box-shadow:var(--shadow);--from:-100%}
 @keyframes slide{from{transform:translateX(var(--from,100%))}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 svg{flex:none}p,h2,h3,pre{margin:0}h2{font-size:1.23em;line-height:1.3;letter-spacing:-.04em}
@@ -1479,14 +1498,12 @@ button:disabled,input:disabled,select:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bare,.ic{border:0;background:none;color:var(--dim);font-size:.85em;padding:6px;min-height:32px}
 .ic{width:34px;min-height:34px;padding:0;flex:none;border-radius:50%}
-.primary{background:var(--accent);border-color:transparent;color:var(--on)}
-.primary:hover:not(:disabled){background:var(--accent);filter:brightness(.93)}
 header,footer,nav{flex:none;padding:0 var(--pad)}
 header{padding-top:max(17px,env(safe-area-inset-top));padding-bottom:11px}
 header.row{gap:7px}#room{margin-top:3px;font-size:.78em}.mark{display:grid;place-items:center;margin-right:4px;color:var(--link)}
 nav{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);gap:4px}
 nav button{color:var(--dim);background:none;border:0;padding:11px 2px 12px;font-size:.93em;font-weight:600;border-radius:0;border-bottom:2px solid transparent;margin-bottom:-1px}
-nav button:hover:not(:disabled){background:none;color:var(--link)}nav button[aria-pressed=true]{color:var(--link);border-bottom-color:var(--accent)}
+nav button:hover:not(:disabled){background:none;color:var(--link)}nav button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--accent)}
 main{min-height:0;overflow:auto;overscroll-behavior:contain;flex:1;padding:18px var(--pad) 25px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .sectionTitle{margin-top:23px;margin-bottom:11px}
 .segments{display:flex;padding:4px;background:var(--tile);gap:4px;border-radius:12px;border:1px solid var(--line)}
@@ -1502,7 +1519,7 @@ input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{appearance:non
 .stepper button{min-height:36px;font-size:1.24em;padding:0;width:35px;background:transparent;border:0;color:var(--sub)}
 input.toggle{appearance:none;flex:none;background:var(--switchOff);padding:3px;width:39px;height:23px;cursor:pointer;border:0;border-radius:14px;margin:0}
 input.toggle:before{display:block;content:"";width:17px;height:17px;background:var(--paper);border-radius:50%;transition:transform .15s}
-input.toggle:checked{background:var(--accent)}input.toggle:checked:before{background:var(--on);transform:translateX(16px)}
+input.toggle:checked{background:var(--accent)}input.toggle:checked:before{transform:translateX(16px)}
 details{border-top:1px solid var(--line)}details[open]{padding-bottom:13px}
 summary{list-style:none;font-weight:600;font-size:.97em;padding:14px 0;cursor:pointer}summary::-webkit-details-marker{display:none}
 summary svg{margin-left:auto;color:var(--dim)}[open]>summary svg{transform:rotate(180deg)}
@@ -1580,7 +1597,7 @@ mark{color:var(--link);background:var(--edging);border-radius:3px}
 #empty{padding:45px 0;text-align:center}
 #manualPreview{padding:12px 0 2px}
 #manualPayload{max-height:31dvh;margin-top:5px}
-#autoCard{position:relative;background:var(--tint);border-radius:15px;border:1px solid var(--edging);padding:15px 14px}
+#autoCard{position:relative;background:var(--soft);border-radius:15px;border:1px solid var(--edging);padding:15px 14px}
 #autoCard h3{color:var(--link);font-size:1.04em}
 #autoCard p{font-size:.87em;line-height:1.55;margin-top:5px;color:var(--sub)}
 #autoCard h3,#autoCard p{padding-right:79px}
@@ -1628,15 +1645,100 @@ footer .primary{min-height:43px;font-size:.97em}
 @media(max-width:500px){input:not([type=checkbox]),textarea,select{font-size:16px}}
 @media(max-height:500px){#room{display:none}header.row{padding-block:6px}nav button{padding-block:6px}
  footer{max-height:34dvh;padding-block:6px}#insertBar{margin-top:2px}#insertBar button{min-height:34px}}
+/* C4 controls, scoped to this panel. */
+:host{--rimLight:#ffffff1b;--buttonShadow:#0000002e;--trackShadow:#00000030;--wash:#ffffff0a;--ease:cubic-bezier(.2,.74,.24,1)}
+:host([data-tone=light]){--rimLight:#ffffffcf;--buttonShadow:#22263718;--trackShadow:#29242e0c;--wash:#ffffff78}
+aside{--pad:23px}
+header.row{padding:max(16px,env(safe-area-inset-top)) 19px 16px var(--pad);gap:7px}
+h2{font-size:1.333em;letter-spacing:-.035em}
+.mark{color:var(--accent);margin-right:3px}
+header .ic{width:34px;min-height:34px}
+#room{font-size:.8em}
+nav{gap:12px}
+nav button{flex:1;min-height:44px;white-space:nowrap;font-size:min(1em,3.8cqw);color:var(--sub);padding:9px 0 10px}
+nav button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--accent)}
+main,#scroll{padding-top:18px}
+footer{padding:16px var(--pad) max(18px,env(safe-area-inset-bottom))}
+footer :is(#switch,#insert,#save,#showManual,#cancel){min-height:47px;font-size:1.065em;line-height:1.3;font-weight:700}
+button,select,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background-color 160ms var(--ease),color 160ms var(--ease),border-color 160ms var(--ease),box-shadow 170ms var(--ease),filter 150ms var(--ease),translate 155ms var(--ease),scale 135ms var(--ease),opacity 150ms var(--ease)}
+button.ic,button.bare{border-radius:11px;color:var(--em)}
+button:is(.ic,.bare):hover:not(:disabled){box-shadow:inset 0 1px var(--wash);background:var(--raised);color:var(--ink)}
+button.bare[aria-pressed=true]{background:var(--soft);color:var(--link)}
+button:where(#load,#retry,#restore,#showBackup,#showManual,#cancel,#refresh,#editRule,#undoRule,#endWait),select,#palettes button:not([aria-pressed=true]){
+ min-height:38px;border-color:var(--light);background-color:var(--raised);background-image:linear-gradient(175deg,var(--wash),transparent 76%);
+ border-radius:12px;box-shadow:inset 0 1px 0 var(--rimLight),0 1px 2px var(--buttonShadow)
+}
+.primary,.primary:hover:not(:disabled),#switch.primary{
+ background:var(--cta);color:var(--onCta);border:1px solid #0000000d;border-radius:13px;font-weight:700;
+ background-image:linear-gradient(176deg,#ffffff2e 0%,#ffffff09 44%,#00000009 100%);
+ box-shadow:inset 0 1px 0 #ffffff4d,inset 0 -1px 0 #00000013,0 2px 4px var(--buttonShadow),0 5px 13px color-mix(in srgb,var(--cta) 13%,transparent)
+}
+#switch.primary.active{background-color:var(--soft);color:var(--link);border-color:var(--edging);background-image:linear-gradient(175deg,var(--wash),transparent 76%);box-shadow:inset 0 1px var(--rimLight),0 1px 2px var(--buttonShadow)}
+.segments,.stepper,.withUnit{border:1px solid var(--line);background:var(--bg);background:color-mix(in srgb,var(--bg) 88%,var(--line));box-shadow:inset 0 1px 3px var(--trackShadow)}
+.segments{border-radius:14px;padding:4px;gap:3px}
+.segments button,.stepper button{border-radius:10px}
+.segments button[aria-pressed=true],.segments button[aria-pressed=true]:hover{
+ color:var(--ink);background-color:var(--raised);background-image:linear-gradient(var(--wash),transparent);border-color:transparent;
+ box-shadow:inset 0 1px 0 var(--rimLight),0 1px 3px var(--buttonShadow),0 2px 7px var(--buttonShadow)
+}
+:host([data-tone=light]) .segments button[aria-pressed=true]{background-color:var(--paper)}
+:host([data-tone=light]) .segments{background-color:var(--tile)}
+input.toggle{background-image:linear-gradient(#0000000c,transparent);box-shadow:inset 0 1px 3px #00000024;transition:background-color .2s var(--ease)}
+input.toggle:checked{background-color:var(--accent);background-image:linear-gradient(145deg,#ffffff21,transparent 65%)}
+input.toggle:before{background:linear-gradient(145deg,#fff,#f9f9fb);box-shadow:0 1px 3px #0003,0 1px 1px #0002;transition:transform 200ms var(--ease)}
+textarea,#search{border:1px solid var(--light);background-color:var(--bg);border-radius:12px}
+textarea:focus-visible,#search:focus-visible,.stepper:focus-within,.withUnit:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+#instructions summary{gap:7px}
+#instructions summary svg{margin-left:0}
+#ruleBadge{flex:none;margin-left:auto;white-space:nowrap;background:var(--soft);color:var(--link);font-size:.8em;font-weight:600;border-radius:7px;padding:3px 8px}
+#ruleIssue:not(:empty){padding-bottom:12px}
+#palettes button[aria-pressed=true]{background-color:var(--soft);border-radius:12px}
+@media(hover:hover) and (pointer:fine){
+ :is(.primary,#load,#retry,#restore,#showBackup,#showManual,#cancel,#refresh,#editRule,#undoRule,#endWait,#palettes button:not([aria-pressed=true])):hover:not(:disabled){
+  filter:brightness(1.045);translate:0 -1px;box-shadow:inset 0 1px 0 var(--rimLight),0 3px 9px var(--buttonShadow)
+ }
+ .segments button[aria-pressed=false]:hover:not(:disabled){background-color:var(--wash);color:var(--ink)}
+ summary:hover{color:var(--link)}
+}
+button:not(:disabled):active{scale:.972;translate:0 0;filter:brightness(.96);box-shadow:inset 0 2px 5px var(--trackShadow);transition-duration:70ms}
+@media(prefers-reduced-motion:reduce){button{scale:none!important;translate:none!important}}
+@media(forced-colors:active){.primary,.segments button[aria-pressed=true],input.toggle{outline:1px solid currentColor}input.toggle{appearance:auto}input.toggle:before{display:none}}
+@media(max-width:620px){
+ aside,:host([data-side=left]) aside{inset:auto 0 0;width:100%;height:94vh;height:94dvh;max-height:94dvh;--pad:18px;border:0;border-radius:20px 20px 0 0;animation:rise .16s var(--ease)}
+ @keyframes rise{from{transform:translateY(26px);opacity:.3}}
+ input:not([type=checkbox]),textarea,select{font-size:max(16px,1em)}
+}
+@container(max-width:425px){
+ header.row,footer,main,nav{padding-inline:16px}
+ header.row{gap:4px}header h2{font-size:clamp(14px,5cqw,1.28em)}
+ nav{gap:5px}nav button{font-size:clamp(12px,3.8cqw,.99em)}
+ footer :is(#switch,#insert,#save,#showManual,#cancel){font-size:1em}
+}
+@container(max-width:336px){
+ header.row,footer,main,nav{padding-inline:10px}
+ header.row .ic{width:29px}header .mark{display:none}
+ nav{gap:2px}nav button{font-size:clamp(10px,3.73cqw,13px)}
+ #instructions summary{font-size:.9em}
+}
+@media(max-height:580px){
+ header.row,footer{padding-block:7px}nav button{min-height:36px;padding-block:6px}
+ footer :is(#switch,#insert,#save,#showManual,#cancel){min-height:37px;margin-top:3px}
+}
+#rules{white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere;line-height:1.68;padding:14px;border-radius:11px;margin:12px 0;background:var(--tile);font-size:.93em}
+#instructions{scroll-margin-top:12px}
+#ruleActions{margin-top:12px}#saveRule{flex:1;min-height:41px}
+#editRule{width:100%}#editRule svg{transform:rotate(-90deg)}
+#manual .sticky{top:-18px}
+#ruleText[aria-invalid=true]{border-color:var(--warn)}
 </style>
-  <aside hidden role="dialog" aria-label="크랙 장기기억 OOC 삽입기" aria-modal="false">
+  <aside hidden role="dialog" aria-label="Crack RE-Member" aria-modal="false">
     <header class="row"><span class="mark">${icon('memory',28)}</span>
-     <div class="wide"><h2>장기기억 OOC</h2><small id="room"></small></div>
+     <div class="wide"><h2>Crack RE-Member</h2><small id="room"></small></div>
      <button class="ic" id="reload" title="장기기억 새로고침" aria-label="장기기억 새로고침">${icon('refresh',19)}</button>
      <button class="ic" id="theme" aria-label="테마 전환"></button>
      <button class="ic" id="close" title="닫기 (Esc)" aria-label="닫기">${icon('x',21)}</button>
     </header>
-    <nav aria-label="장기기억 메뉴"><button data-tab="manual">수동 삽입</button><button data-tab="auto">자동 주입</button><button data-tab="form">삽입 형식</button><button data-tab="style">꾸미기</button></nav>
+    <nav aria-label="Crack RE-Member 메뉴"><button data-tab="manual">수동 삽입</button><button data-tab="auto">자동 주입</button><button data-tab="form">삽입 형식</button><button data-tab="style">꾸미기</button></nav>
     <main id="scroll">
      <div id="recovery" class="warning" hidden>
       <h3>원문 복원 대기 중</h3><p>다른 탭에서 답변을 생성 중이면 먼저 기다려 주세요. 임시로 넣은 내용까지 정확히 일치할 때만 복원합니다.</p>
@@ -1660,9 +1762,21 @@ footer .primary{min-height:43px;font-size:.97em}
        <div class="pref"><label for="recent" class="wide">최근 대화 참조<small>0~20개 · 0이면 이번 입력만 사용</small></label>${stepper('recent','최근 대화 개수',0,20,4)}</div>
        <div class="pref"><label for="budget" class="wide">추가 분량 상한<small>300~8,000자 · 지침 포함</small></label><div class="withUnit"><input type="number" inputmode="numeric" min="300" max="8000" id="budget" value="4000"><span>자</span></div></div>
       </div>
+      <details id="instructions">
+       <summary>자동 주입에 추가되는 지침 <span id="ruleBadge"></span>${icon('down',17)}</summary>
+       <div class="segments" role="group" aria-label="사용할 지침"><button id="builtIn">기본 지침</button><button id="customRule">내 지침</button></div>
+       <p id="rules"></p>
+       <div id="myRule" hidden>
+        <textarea id="ruleText" rows="6" maxlength="6000" aria-label="내 장기기억 지침" aria-describedby="ruleCount ruleIssue" placeholder="AI가 과거의 기억을 어떻게 활용할지 적어 주세요."></textarea>
+        <div class="spread wrap"><small id="ruleCount"></small><button id="resetRule" class="bare">${icon('restore',15)}기본 문구 불러오기</button></div>
+       </div>
+       <p class="hint">이 방에서 자동으로 넣는 기억 앞에만 붙습니다. 기본 지침을 선택해도 내 지침은 남습니다.</p>
+       <div class="row" id="ruleActions"><button id="undoRule">취소</button><button id="saveRule" class="primary">지침 저장</button></div>
+      </details>
+      <small id="ruleIssue" role="status"></small>
       <details><summary>주입 방식과 복원 안내 ${icon('down',17)}</summary>
        <p class="hint">선별된 기억은 오래된 순으로 묶어 직전 AI 답변에 임시로 붙입니다. 추가 분량과 답변의 남은 공간 안에서 온전한 기억만 사용합니다. 새 답변이 도착하면 원문으로 되돌립니다.</p>
-       <p class="hint">전송 중에는 이 기기에 복구용 원문을 보관합니다. 다른 탭에 임시 문구가 보이거나 서버에 수정 표시가 남을 수 있습니다. 위키 인덱스 1.2.0과 함께 켜면 전송과 원문 복원을 한 번에 처리합니다.</p>
+       <p class="hint">전송 중에는 이 기기에 복구용 원문을 보관합니다. 다른 탭에 임시 문구가 보이거나 서버에 수정 표시가 남을 수 있습니다. 위키 인덱스 1.2.0 이상과 함께 켜면 전송과 원문 복원을 한 번에 처리합니다.</p>
        <p class="hint">일반 메시지 전송 시에만 작동합니다. 자동 주입과 선별 설정은 이 브라우저에서 방별로 저장합니다. 시험 입력은 전송되지 않습니다.</p>
       </details>
       <div id="previewLabel" class="spread"><h3>선별 미리보기</h3><button id="previous" class="bare">직전 전송 보기</button></div>
@@ -1680,7 +1794,7 @@ footer .primary{min-height:43px;font-size:.97em}
       <label class="pref" for="flatten"><span>기억 줄바꿈 제거<small>제목과 본문을 한 줄로 이어 붙입니다.</small></span><input class="toggle" id="flatten" type="checkbox"></label>
       <label class="pref" for="pageSize"><span>목록 표시 단위</span><select id="pageSize"><option value="30">30개씩</option><option value="50">50개씩</option><option value="100">100개씩</option></select></label>
       <h3 class="gap">삽입 예시</h3><div id="example" class="sample"></div>
-      <details><summary>자동 주입에 추가되는 지침 ${icon('down',17)}</summary><p class="hint" id="rule"></p></details>
+      <button id="editRule">자동 주입 지침 편집 ${icon('down',16)}</button>
      </section>
    <section id="style" hidden>
     <div class="spread"><h3>색상 테마</h3><button class="bare" id="resetLook">${icon('restore',15)}기본 설정</button></div>
@@ -1713,16 +1827,76 @@ footer .primary{min-height:43px;font-size:.97em}
   </aside>
   <output id="toast" role="status" hidden></output>`;
   const panel=root.querySelector('aside');
-  $('rule').textContent=RULE;
+  $('rules').textContent=RULE;
+  let draftCustom=false;
   for (const b of items('button')) b.type='button';
 
   // The five themes follow the palette choices in the user's Archiving Cabinet.
+  // C4 presets, ordered as background / text / accent / sample.
   const schemes={
-    crack:['크랙','ffffff 202024 dc4328 f5f5f6','151516 f5f5f5 ff7052 222224'],
-    paper:['세피아','faf3e6 3a2d22 985025 f1e6d3','28231e f0e2ca e0a461 362e26'],
-    ocean:['미드나이트','f1f6ff 182c4a 2d5fba e4edfc','0e1729 e3edff 75a8ff 192843'],
-    forest:['포레스트','f1f7ef 1c362b 217450 e3efe5','101f1b e1f0e8 6ecdaa 1c302a'],
-    lilac:['라일락','faf6fd 302442 814baa f1e9f8','201b2c f0eafa c4a0ff 302740']
+    "crack": [
+      "크랙",
+      "ffffff 1f1f1f db4024 f2f2f2",
+      "141414 f4f4f4 ff694b 272727"
+    ],
+    "paper": [
+      "세피아",
+      "f7efdf 372d23 9d5427 e9d8bb",
+      "28231e efe1ca e0a461 493a2e"
+    ],
+    "ocean": [
+      "미드나이트",
+      "eef4ff 1a2d4a 2d5fba d8e6fc",
+      "0e1729 e3edff 75a8ff 253d62"
+    ],
+    "forest": [
+      "포레스트",
+      "eff6ee 1c362b 217450 d3e9d8",
+      "101f1b e1f0e8 6ecdaa 234538"
+    ],
+    "lilac": [
+      "라일락",
+      "f7f3fc 302442 7e489f e8def5",
+      "201b2c f0eafa c4a0ff 433457"
+    ]
+  };
+  const c4Theme={
+    "dark": {
+      "bg": "#141414",
+      "panel": "#202023",
+      "raised": "#29292e",
+      "second": "#232326",
+      "line": "#303035",
+      "light": "#3c3c42",
+      "ink": "#f6f6f7",
+      "muted": "#ababB3",
+      "sub": "#929299",
+      "em": "#bebec6",
+      "soft": "#30211f",
+      "tint": "#3b2623",
+      "accent": "#ff694b",
+      "cta": "#fa593c",
+      "accentInk": "#ff8267",
+      "shadow": "0 14px 52px #0006"
+    },
+    "light": {
+      "bg": "#ffffff",
+      "panel": "#ffffff",
+      "raised": "#ededf1",
+      "second": "#f5f5f7",
+      "line": "#e6e6ea",
+      "light": "#d6d6de",
+      "ink": "#1b1b20",
+      "muted": "#676770",
+      "sub": "#72727b",
+      "em": "#595961",
+      "soft": "#fff4f0",
+      "tint": "#ffe7df",
+      "accent": "#db4024",
+      "cta": "#ee4d30",
+      "accentInk": "#c8381d",
+      "shadow": "0 12px 46px #28283922"
+    }
   };
   const toneMedia=matchMedia('(prefers-color-scheme: dark)');
   const appearanceDefaults=()=>({tone:'system',scheme:'crack',palette:{},font:'sans',width:440,size:15,side:'right'});
@@ -1773,12 +1947,19 @@ footer .primary{min-height:43px;font-size:.97em}
     const tone=shade(look.tone), custom=look.scheme==='custom';
     const [paper,text,accent,surface]=colors(),ink=contrastInk(paper,text);
     const tile=ratio(surface,ink)>=3.8?surface:blend(paper,ink,.06);
-    const link=contrastInk(paper,accent);
-    const props={paper,ink,accent,tile,link,on:legibleOn(accent),dim:contrastInk(paper,blend(paper,ink,.66)),
-      line:blend(paper,ink,.145),hover:blend(paper,ink,.1),switchOff:blend(paper,ink,.29),
-      warn:contrastInk(paper,lum(paper)>.35?'#aa331a':'#ffae86'),sub:blend(paper,ink,.76),
-      tint:blend(paper,accent,.081),edging:blend(paper,accent,.24),
-      font:({sans:'system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif',serif:'"KoPub Batang","MaruBuri","Nanum Myeongjo",Batang,serif',mono:'"D2Coding","SFMono-Regular",Consolas,monospace'})[look.font],
+    const base=c4Theme[tone],dark=lum(paper)-.05<.32,fg=dark?'#ffffff':'#101013';
+    const mix=k=>blend(paper,fg,k),main=look.scheme==='crack';
+    const p=main?base:{
+      bg:paper,panel:custom?paper:mix(dark?.061:.012),ink:custom?ink:mix(.94),second:custom?tile:mix(.076),
+      raised:mix(.11),line:mix(.14),light:mix(.21),muted:mix(.67),sub:mix(.605),em:mix(.74),
+      soft:blend(paper,accent,.11),tint:blend(paper,accent,.17),accent,cta:accent,
+      accentInk:ratio(paper,accent)>=4.4?accent:blend(accent,fg,.54),shadow:base.shadow
+    };
+    const props={...p,paper:p.panel,tile:p.second,link:custom?contrastInk(paper,accent):p.accentInk,
+      on:main?'#ffffff':legibleOn(accent),onCta:main?'#ffffff':custom?legibleOn(accent):lum(accent)-.05>.28?'#15131b':'#ffffff',
+      dim:custom?contrastInk(paper,p.muted):p.muted,hover:p.raised,switchOff:p.light,
+      warn:contrastInk(p.panel,lum(paper)>.35?'#aa331a':'#ffae86'),edging:blend(p.panel,p.accent,.24),
+      font:({sans:'Pretendard,"Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic","Segoe UI",sans-serif',serif:'"KoPub Batang","MaruBuri","Nanum Myeongjo",Batang,serif',mono:'"D2Coding","SFMono-Regular",Consolas,monospace'})[look.font],
       width:look.width+'px',sz:look.size+'px'};
     for (const [k,v] of Object.entries(props)) host.style.setProperty('--'+k,v);
     host.dataset.side=look.side;
@@ -1801,7 +1982,7 @@ footer .primary{min-height:43px;font-size:.97em}
       $(field).value=String(look[field]);$(field+'Val').textContent=look[field]+'px';
     }
     $('font').value=look.font;
-    colorButton(accent,props.on);
+    colorButton(props.cta,props.onCta);
     if (save) savePreference('look',look);
   }
   function installLook() {
@@ -1861,13 +2042,13 @@ footer .primary{min-height:43px;font-size:.97em}
     if (!s.room) return;
     const held=busy(s),on=!!s.hook, waiting=!on && !!s.armed&&!s.recover;
     const status=held?'처리 중':s.recover?'복원 대기':on?'자동 주입 켜짐':waiting?'연결 대기':'자동 주입 꺼짐';
-    button.title='장기기억 OOC · '+status+' (Alt+Shift+M)'+(s.last?'\n직전 전송 · '+s.last.status:'');
-    button.setAttribute('aria-label','장기기억 OOC · '+status);
+    button.title='Crack RE-Member · '+status+' (Alt+Shift+M)'+(s.last?'\n직전 전송 · '+s.last.status:'');
+    button.setAttribute('aria-label','Crack RE-Member · '+status);
     button.setAttribute('aria-expanded',String(!panel.hidden));
     button.dataset.auto=held?'busy':s.recover?'recovery':on?'on':waiting?'waiting':'off';
     badge.hidden=!(held||s.recover||on||waiting);
     badge.style.background=held||waiting?'#3389ff':s.recover?'#ef8d02':'#13b674';
-    $('room').textContent='v2.0.0  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
+    $('room').textContent='v2.1.0  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
     $('recovery').hidden=!s.recover;
     $('loading').textContent=s.task&&!held?'장기기억을 읽고 있습니다'+(s.task.progress?' · '+fmt(s.task.progress)+'개':'…'):'';
     $('error').textContent=s.err;
@@ -1899,6 +2080,7 @@ footer .primary{min-height:43px;font-size:.97em}
       combined(s)?'위키 인덱스와 함께 주입합니다. 위키와 원문을 합쳐 8,000자까지 사용합니다. 복원 전 탭을 닫으면 참고문이 남을 수 있습니다.':
       '전송할 때 직전 AI 답변을 잠시 수정하고 새 답변이 오면 복원합니다. 복원 전 탭을 닫으면 참고문이 남을 수 있습니다.';
     $('buttonLabel').textContent=held?'답변 처리 중':s.recover?'복원 대기':on?'자동 주입 켜짐':'과거 → 최근';
+    drawRule(s);
     $('previous').disabled=!s.last;
     $('last').textContent=s.last?'직전 전송 · '+s.last.status:'';
     $('last').classList.toggle('bad',!!s.last?.failed);
@@ -2016,6 +2198,45 @@ footer .primary{min-height:43px;font-size:.97em}
       toast('선택한 내용을 직접 복사해 주세요.',true);
     }
   }
+  // Keep editing separate from the active rule until storage confirms the save.
+  function draftRule() {
+    return {custom:draftCustom,personal:$('ruleText').value};
+  }
+  function fillRule(s) {
+    draftCustom=s.custom;
+    $('ruleText').value=s.personal;
+    drawRule(s);
+  }
+  function drawRule(s) {
+    const held=busy(s),draft=draftRule();
+    const changed=draft.custom!==s.custom || draft.personal!==s.personal;
+    const problem=ruleProblem({...s,...draft}),activeProblem=changed?ruleProblem(s):problem;
+    $('builtIn').setAttribute('aria-pressed',String(!draft.custom));
+    $('customRule').setAttribute('aria-pressed',String(draft.custom));
+    $('myRule').hidden=!draft.custom;
+    $('rules').hidden=draft.custom;
+    $('ruleBadge').textContent=changed?'저장 전':s.custom?'내 지침':'기본 지침';
+    $('ruleCount').textContent=fmt(draft.personal.length)+' / 6,000자';
+    $('ruleText').setAttribute('aria-invalid',String(!!problem && draft.custom));
+    $('ruleIssue').classList.toggle('bad',!!(problem||activeProblem));
+    $('ruleIssue').textContent=problem || activeProblem || (changed?'저장 전까지 기존 지침으로 전송됩니다.':'');
+    for (const id of ['ruleText','builtIn','customRule','resetRule']) $(id).disabled=held;
+    $('undoRule').disabled=held||!changed;
+    $('saveRule').disabled=held||!changed||!!problem;
+  }
+  function saveRule() {
+    const s=state,draft=draftRule();
+    if (!isHere(s)||busy(s)||ruleProblem({...s,...draft})) return;
+    try {
+      localStorage.setItem(prefKey('rule:'+s.room.path),JSON.stringify({text:draft.personal,enabled:draft.custom}));
+    } catch {
+      toast('지침을 저장하지 못했습니다. 브라우저의 저장 공간을 확인해 주세요.',true);
+      return;
+    }
+    Object.assign(s,draft,{preview:null,showLast:false});
+    draw();queuePreview(true);
+    toast('이 채팅방의 자동 주입 지침을 저장했습니다.');
+  }
   function readForm() {
     return {oocPrefix:normalizeSettingText($('prefix').value),oocSuffix:normalizeSettingText($('suffix').value),
       pageSize:Number($('pageSize').value),flattenMemories:$('flatten').checked,includeTitle:$('title').checked};
@@ -2102,7 +2323,8 @@ footer .primary{min-height:43px;font-size:.97em}
     if (!s.room) {button.remove();return;}
     $('search').value='';
     for (const id of ['limit','recent','budget']) $(id).value=s[id];
-    fillForm(s);renderList();draw();
+    $('instructions').open=false;
+    fillRule(s);fillForm(s);renderList();draw();
     void checkPending(s);
   }
   function syncRoom() {
@@ -2154,6 +2376,18 @@ footer .primary{min-height:43px;font-size:.97em}
   };
   $('copyManual').onclick=()=>void copyText('manualPayload');
   $('insert').onclick=insert;
+  $('editRule').onclick=()=>{
+    changeTab('auto');
+    $('instructions').open=true;
+    $('instructions').scrollIntoView?.({block:'start'});
+    $(draftCustom?'ruleText':'customRule').focus({preventScroll:true});
+  };
+  $('builtIn').onclick=()=>{draftCustom=false;drawRule(state);};
+  $('customRule').onclick=()=>{draftCustom=true;drawRule(state);$('ruleText').focus();};
+  $('ruleText').oninput=()=>drawRule(state);
+  $('resetRule').onclick=()=>{$('ruleText').value=RULE;drawRule(state);};
+  $('saveRule').onclick=saveRule;
+  $('undoRule').onclick=()=>fillRule(state);
   $('form').oninput=drawExample;
   $('save').onclick=saveFormat;
   $('cancel').onclick=()=>{fillForm(state);state.msg='';state.bad=false;changeTab(state.back||'manual');};
@@ -2190,6 +2424,9 @@ footer .primary{min-height:43px;font-size:.97em}
     e.stopPropagation();
     if (e.isComposing) return;
     if (e.key==='Escape') {e.preventDefault();closePanel();}
+    else if (e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&e.target===$('ruleText')) {
+      e.preventDefault();if (!$('saveRule').disabled) saveRule();
+    }
     else if (e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&state.tab==='form') {e.preventDefault();saveFormat();}
     else if (e.key==='Enter'&&e.target.matches('input[type=number]')) {e.preventDefault();e.target.blur();}
   });
