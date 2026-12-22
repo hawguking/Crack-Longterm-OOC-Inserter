@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Crack RE-Member
 // @namespace    https://github.com/hawguking/Crack-Longterm-OOC-Inserter
-// @version      2.1.0
+// @version      2.1.1
 // @description  장기기억을 직접 골라 OOC로 넣거나, 관련 기억과 채팅방별 지침을 자동으로 주입하고 원문을 복원합니다.
 // @author       Hawguking
 // @homepageURL  https://github.com/hawguking/Crack-Longterm-OOC-Inserter
@@ -285,7 +285,7 @@
       room,...formatSettings(),custom:rule?.enabled===true,
       personal:typeof rule?.text==='string'?rule.text:RULE,limit:intIn(config?.limit,1,Number.MAX_SAFE_INTEGER,3),
       recent:intIn(config?.recent,0,20,4),budget:intIn(config?.budget,300,EDIT_CAP,4000),
-      tab:'manual',rows:[],index:null,head:'',at:0,query:'',page:1,selected:new Set(),expanded:new Set(),
+      tab:'auto',rows:[],index:null,head:'',at:0,query:'',page:1,selected:new Set(),expanded:new Set(),
       only:false,task:null,err:'',hook:null,armed:room && loadBooleanSetting(activeKey(room),false),
       checked:false,checking:false,recover:false,storageOK:false,working:false,
       last:null,manualBlock:'',preview:null,seq:0,msg:'',bad:false,autoRetryAt:0
@@ -1429,7 +1429,7 @@
 
   const host=document.createElement('div');
   host.id=PANEL_ID;
-  host.dataset.oocVersion='2.1.0';
+  host.dataset.oocVersion='2.1.1';
   const root=host.attachShadow({mode:'open'});
   const $=id=>root.getElementById(id);
   const items=sel=>Array.from(root.querySelectorAll(sel));
@@ -1738,7 +1738,7 @@ button:not(:disabled):active{scale:.972;translate:0 0;filter:brightness(.96);box
      <button class="ic" id="theme" aria-label="테마 전환"></button>
      <button class="ic" id="close" title="닫기 (Esc)" aria-label="닫기">${icon('x',21)}</button>
     </header>
-    <nav aria-label="Crack RE-Member 메뉴"><button data-tab="manual">수동 삽입</button><button data-tab="auto">자동 주입</button><button data-tab="form">삽입 형식</button><button data-tab="style">꾸미기</button></nav>
+    <nav aria-label="Crack RE-Member 메뉴"><button data-tab="auto">자동 주입</button><button data-tab="manual">수동 삽입</button><button data-tab="form">삽입 형식</button><button data-tab="style">꾸미기</button></nav>
     <main id="scroll">
      <div id="recovery" class="warning" hidden>
       <h3>원문 복원 대기 중</h3><p>다른 탭에서 답변을 생성 중이면 먼저 기다려 주세요. 임시로 넣은 내용까지 정확히 일치할 때만 복원합니다.</p>
@@ -1747,7 +1747,7 @@ button:not(:disabled):active{scale:.972;translate:0 0;filter:brightness(.96);box
      </div>
      <small id="loading" role="status"></small><small id="error" class="bad" role="alert"></small>
      <small id="message" role="status"></small>
-     <section id="manual">
+     <section id="manual" hidden>
       <div class="sticky">
        <div class="search">${icon('search',18)}<input type="search" id="search" placeholder="제목 또는 본문 검색" aria-label="기억 검색" autocomplete="off" spellcheck="false"></div>
        <div class="row tools"><small class="wide" id="results"></small><button class="bare" id="only">선택만 보기</button><button class="bare" id="clear">선택 해제</button></div>
@@ -1755,7 +1755,7 @@ button:not(:disabled):active{scale:.972;translate:0 0;filter:brightness(.96);box
       <div id="manualPreview" hidden><div class="spread"><h3>삽입할 내용</h3><button class="bare" id="copyManual">${icon('copy',15)}복사</button></div><pre id="manualPayload"></pre></div>
       <div id="rows"></div><small id="empty"></small><div id="pages" role="group" aria-label="기억 페이지"></div>
      </section>
-     <section id="auto" hidden>
+     <section id="auto">
       <div id="autoCard">${cards}<h3>대화에 맞는 기억 찾기</h3><p>이번 입력을 우선합니다. 관련 기억이 없거나 직접 OOC를 넣으면 자동 주입을 건너뜁니다.</p></div>
       <div id="numbers">
        <div class="pref"><label for="limit" class="wide">자동 선택 개수<small>최대 개수를 직접 입력할 수 있습니다.</small></label>${stepper('limit','자동 선택 개수',1,0,3)}</div>
@@ -1811,11 +1811,11 @@ button:not(:disabled):active{scale:.972;translate:0 0;filter:brightness(.96);box
    </section>
     </main>
     <footer>
-      <div id="manualFoot">
+      <div id="manualFoot" hidden>
        <div class="row"><b id="selection"></b><span class="wide" id="length"></span><small id="buttonLabel"></small></div>
        <div class="row" id="insertBar"><button id="showManual">미리보기</button><button id="insert" class="primary">${icon('load',18)}입력창에 삽입</button></div>
       </div>
-      <div id="autoFoot" hidden>
+      <div id="autoFoot">
        <div class="spread" id="autoState"><span id="state"></span><small id="modeSummary"></small><button id="endWait" class="bare" hidden>대기 종료 후 복원</button></div>
        <small id="last" role="status"></small>
        <button class="primary" id="switch">${icon('power',18)}<span id="switchText"></span></button>
@@ -2048,7 +2048,7 @@ button:not(:disabled):active{scale:.972;translate:0 0;filter:brightness(.96);box
     button.dataset.auto=held?'busy':s.recover?'recovery':on?'on':waiting?'waiting':'off';
     badge.hidden=!(held||s.recover||on||waiting);
     badge.style.background=held||waiting?'#3389ff':s.recover?'#ef8d02':'#13b674';
-    $('room').textContent='v2.1.0  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
+    $('room').textContent='v2.1.1  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
     $('recovery').hidden=!s.recover;
     $('loading').textContent=s.task&&!held?'장기기억을 읽고 있습니다'+(s.task.progress?' · '+fmt(s.task.progress)+'개':'…'):'';
     $('error').textContent=s.err;
@@ -2063,7 +2063,7 @@ button:not(:disabled):active{scale:.972;translate:0 0;filter:brightness(.96);box
       b.setAttribute('aria-pressed',String(active));
       $(b.dataset.tab).hidden=!active;
     }
-    for (const name of ['manual','auto','form']) $(name+'Foot').hidden=s.tab!==name;
+    for (const name of ['auto','manual','form']) $(name+'Foot').hidden=s.tab!==name;
     $('busyHint').hidden=!held||s.tab==='auto';
     $('busyHint').textContent='원문 복원이 끝날 때까지 이 탭을 유지하세요.';
     root.querySelector('footer').hidden=s.tab==='style'&&!held;
@@ -2277,7 +2277,7 @@ button:not(:disabled):active{scale:.972;translate:0 0;filter:brightness(.96);box
       return;
     }
     Object.assign(s,prefs,{page:1,context:null,bad:false,msg:''});
-    changeTab(s.back||'manual');toast('삽입 형식을 저장했습니다.');
+    changeTab(s.back||'auto');toast('삽입 형식을 저장했습니다.');
   }
   function commitNumber(name,step=0) {
     const s=state,el=$(name);
@@ -2390,7 +2390,7 @@ button:not(:disabled):active{scale:.972;translate:0 0;filter:brightness(.96);box
   $('undoRule').onclick=()=>fillRule(state);
   $('form').oninput=drawExample;
   $('save').onclick=saveFormat;
-  $('cancel').onclick=()=>{fillForm(state);state.msg='';state.bad=false;changeTab(state.back||'manual');};
+  $('cancel').onclick=()=>{fillForm(state);state.msg='';state.bad=false;changeTab(state.back||'auto');};
   $('resetFormat').onclick=()=>{$('prefix').value=DEFAULT_OOC_PREFIX;$('suffix').value=DEFAULT_OOC_SUFFIX;drawExample();};
   for (const el of items('#numbers input')) {
     el.onchange=()=>commitNumber(el.id);
