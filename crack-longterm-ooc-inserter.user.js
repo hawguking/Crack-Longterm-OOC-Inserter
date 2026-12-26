@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Crack RE-Member
 // @namespace    https://github.com/hawguking/Crack-Longterm-OOC-Inserter
-// @version      2.2.0
+// @version      2.2.1
 // @description  장기기억을 직접 삽입하거나 대화에 맞게 자동 주입합니다. 선택한 외부 API로 단기 기억·관계도·목표를 요약하고 교체할 수 있습니다.
 // @author       Hawguking
 // @homepageURL  https://github.com/hawguking/Crack-Longterm-OOC-Inserter
@@ -1442,7 +1442,7 @@
 
   const host=document.createElement('div');
   host.id=PANEL_ID;
-  host.dataset.oocVersion='2.2.0';
+  host.dataset.oocVersion='2.2.1';
   const root=host.attachShadow({mode:'closed'});
   const $=id=>root.getElementById(id);
   const items=sel=>Array.from(root.querySelectorAll(sel));
@@ -1771,7 +1771,23 @@ nav{gap:4px}nav button{font-size:clamp(10px,3.28cqw,1em);letter-spacing:-.035em;
 #aiBackup .row{margin-top:7px}
 #aiDiff article{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}#aiDiff p{font-size:.86em;white-space:pre-wrap;color:var(--dim);margin:7px 0}
 #aiDiff small{text-align:right;font-variant-numeric:tabular-nums}#aiApply,#aiCancel{width:100%;min-height:44px}#aiApply{margin-top:12px}
-#aiFoot button{padding:9px;font-size:.91em;min-height:44px;white-space:nowrap}#aiFoot .row{gap:6px}
+#aiFoot button{padding:9px;font-size:.91em;min-height:44px;white-space:nowrap}#aiFoot .row{gap:6px;position:relative}
+footer:has(#aiFoot:not([hidden])){padding-top:16px}
+#aiSavedToast{position:absolute;z-index:3;left:50%;top:0;transform:translate(-50%,-58%);pointer-events:none;user-select:none;
+ background:var(--ink);color:var(--paper);line-height:18px;font-size:clamp(11px,.8em,13px);font-weight:650;white-space:nowrap;
+ border-radius:24px;padding:3px 12px;box-shadow:0 2px 6px #0002}
+#aiSavedToast:empty{display:none}
+#aiTurnTools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+#ai #aiTurnTools label{font-size:.88em;line-height:1.4;flex:1 0 auto}
+#aiTurnTools .withUnit{display:flex;align-items:center;flex:0 1 auto;width:auto;min-width:0;background:var(--tile)}
+#aiTurnTools .withUnit span{color:var(--dim);font-size:.87em;padding-right:9px}
+#aiTurnTools #aiTurnCount{width:4.3em;min-height:34px;color:var(--ink);font-size:.95em;line-height:1.3;font-variant-numeric:tabular-nums;
+ text-align:right;border:0;padding:6px 5px;background:none;appearance:textfield;outline-offset:-2px}
+#aiTurnCount::-webkit-inner-spin-button,#aiTurnCount::-webkit-outer-spin-button{appearance:none;margin:0}
+#aiCountReset{min-height:36px;padding:6px 10px;font-size:.85em;color:var(--link);white-space:nowrap}
+#aiTurnError{color:var(--warn);margin-top:6px}
+@container(max-width:360px){#aiTurnTools{gap:6px}#aiTurnTools #aiTurnCount{width:3.55em}#aiCountReset{padding-inline:7px}}
+@container(max-width:310px){#aiCountReset{width:100%}}
 @container(max-width:355px){nav{gap:2px}#aiFoot button,#aiBackup button{font-size:.84em;padding-inline:5px}#ai .labGrid{grid-template-columns:1fr}#ai .spread{flex-wrap:wrap}}
 nav button{font-size:clamp(11px,3.76cqw,1em)}#appearanceBtn[aria-pressed=true]{color:var(--link);background:var(--soft)}
 #ai .labBox{margin-bottom:0;border-radius:14px 14px 0 0}
@@ -1985,7 +2001,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         </select></div>
        <small id="aiSaved" role="status" aria-live="polite"></small>
       </fieldset>
-      <div class="spread labSection" id="aiSummaryHead"><span class="rmLabel"><h3>API 요약</h3><button type="button" class="rmInfo" id="aiScopeInfo" aria-label="API 요약 전송 범위 도움말" aria-describedby="aiScopeDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><span class="labPill">v2.2.0</span></div>
+      <div class="spread labSection" id="aiSummaryHead"><span class="rmLabel"><h3>API 요약</h3><button type="button" class="rmInfo" id="aiScopeInfo" aria-label="API 요약 전송 범위 도움말" aria-describedby="aiScopeDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><span class="labPill">v2.2.1</span></div>
       <div class="labBox" aria-live="polite"><div class="spread"><strong id="aiStatus">알림 대기 중</strong><small id="aiModeText"></small></div><small id="aiReport"></small></div>
       <details id="aiDiag" hidden>
        <summary>마지막 Gemini 오류</summary>
@@ -1994,7 +2010,14 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
        <div class="row"><button id="aiCopyDiag" type="button" class="wide">진단 복사</button><button id="aiClearDiag" type="button" class="bare">지우기</button></div>
       </details>
       <div class="labMeter"><div class="spread"><span class="rmLabel"><strong id="aiCount">진행 턴 확인 중</strong><button type="button" class="rmInfo" id="aiCountInfo" aria-label="요약 범위 도움말" aria-describedby="aiCountDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><span>최근 5턴 이월</span></div>
-       <small id="aiRange"></small><small id="aiContext"></small></div>
+       <small id="aiRange"></small><small id="aiContext"></small>
+       <div id="aiTurnTools">
+        <label for="aiTurnCount">요약할 턴 수</label>
+        <div class="withUnit"><input id="aiTurnCount" type="number" min="0" step="1" inputmode="numeric" autocomplete="off" placeholder="—" aria-describedby="aiCountDesc aiTurnError"><span>턴</span></div>
+        <button id="aiCountReset" type="button">카운트 초기화</button>
+       </div>
+       <small id="aiTurnError" role="alert"></small>
+      </div>
       <button type="button" id="aiOpenGuide" aria-haspopup="dialog" aria-controls="aiGuide"><span>요약 지침 편집</span><small id="aiGuideDirty"></small>${icon('down',17)}</button>
       <div id="aiPreview" hidden>
        <div class="spread"><strong>교체 전 검토</strong><button id="aiDiscard" class="bare">초안 지우기</button></div>
@@ -2061,13 +2084,13 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
        <small id="notice"></small>
       </div>
       <div id="aiFoot" hidden>
-       <div class="row"><button id="aiCheck" class="wide">감지 점검</button><button id="aiOnce" class="primary wide">1회 초안</button></div>
+       <div class="row"><small id="aiSavedToast" role="status" aria-live="polite"></small><button id="aiCheck" class="wide">감지 점검</button><button id="aiOnce" class="primary wide">1회 초안</button></div>
        <button id="aiCancel" hidden>작업 중단 · Esc</button>
       </div>
       <div id="formFoot" class="row" hidden><button id="cancel">취소</button><button id="save" class="primary">형식 저장</button></div>
       <small id="busyHint" hidden></small>
     </footer>
-  <div id="rmBubble" role="tooltip" hidden aria-hidden="true"></div></aside><div hidden><span id="aiGeminiCapDesc" hidden>추론과 최종 답변이 함께 쓰는 토큰 한도입니다. 이 방의 모델별로 저장됩니다. 한도를 높이면 사용량과 비용이 늘 수 있습니다.</span><span id="aiScopeDesc" hidden>단기 기억은 대상 로그와 지침으로 작성합니다. 관계도와 목표에는 기존 관계도, 지난 단기 기억과 최근 장기 기억 최대 10개가 함께 전달됩니다. 이번 단기 기억 원문과 기존 목표는 보내지 않습니다.</span><span id="aiCountDesc" hidden>시작 상황은 0턴으로 기록합니다. 최근 5턴은 다음 요약으로 이월하고 교체 확인 후 진행 수는 0으로 돌아갑니다. 감지 점검은 대상 기억 수와 로그 범위만 확인하며 외부로 전송하지 않습니다.</span><span id="aiExplain" hidden></span><span id="aiCostDesc" hidden>기본 1회로 요약하고, 교정할 카드가 있으면 모아 한 번 더 요청합니다. 연결 테스트는 가상 예시만 보냅니다. 외부 요청과 연결 테스트 모두 비용이 발생할 수 있습니다.</span><span id="aiReasonNote" hidden></span><span id="aiKeyNote" hidden>키와 선택한 모델은 제공사별로 Tampermonkey에 저장되며 다른 방에서도 쓸 수 있습니다.</span><span id="aiModelNote" hidden></span><span id="aiEpochDesc" hidden>로그에서 날짜를 알 수 없을 때만 사용합니다. 선택 사항입니다.</span><span id="aiExportRulesDesc" hidden>저장 전 수정 사항을 포함한 지침 전문을 TXT 파일로 내려받습니다. 대화 로그와 API 키는 포함하지 않습니다. 이 방에 적용하려면 지침 저장을 누르세요.</span><span id="aiSaveRulesDesc" hidden>편집한 지침과 작품 속 기준 시점을 이 방에 저장합니다. 다음 요약부터 적용됩니다. 닫아도 같은 방에서는 작성 중인 내용이 유지됩니다. 새로고침하거나 다른 방으로 이동하면 저장 전 수정 사항은 사라집니다.</span><span id="aiBackupDesc" hidden>교체 전 원본 한 회분을 이 방에 보관합니다. 다음 메시지를 보내기 전에만 원복할 수 있습니다.</span><span id="autoSelectDesc" hidden>이번 입력을 우선합니다. 관련 기억이 없거나 OOC를 직접 넣으면 자동 주입을 건너뜁니다. 일반 메시지를 전송할 때만 작동하며, 선별 설정은 이 브라우저에 방별로 저장됩니다.</span><span id="limitDesc" hidden>최대 개수를 직접 입력할 수 있습니다.</span><span id="recentDesc" hidden>0~20개 · 0이면 이번 입력만 사용</span><span id="budgetDesc" hidden>300~8,000자 · 지침 포함</span><span id="ruleDesc" hidden>이 방에서 자동으로 넣는 기억 앞에만 붙습니다. 기본 지침을 선택해도 내 지침은 남습니다. 변경 사항은 저장 후 적용됩니다.</span><span id="restoreDesc" hidden>선별한 기억을 오래된 순으로 직전 AI 답변에 임시로 붙입니다. 남은 공간에 맞는 온전한 기억만 사용하고 새 답변이 오면 원문을 복원합니다. 전송 중에는 복구용 원문을 기기에 보관하며 다른 탭에 임시 문구가 보이거나 수정 표시가 남을 수 있습니다.</span><span id="previewDesc" hidden>비워 두면 채팅 입력창의 내용을 사용합니다. 시험 입력은 전송되지 않습니다. 실제 전송량은 남은 공간에 따라 달라질 수 있습니다.</span><span id="manualDesc" hidden>전체 선택은 모든 페이지에 적용됩니다. 검색 중에는 검색 결과만 추가로 선택합니다. 선택 해제는 검색 밖의 선택도 지웁니다. 선택한 기억은 오래된 순으로 입력창에 붙습니다. 미리보기에서 삽입 내용을 확인할 수 있습니다.</span><span id="formatDesc" hidden>수동 삽입과 자동 주입에 함께 적용됩니다. 앞뒤 공백과 줄바꿈은 그대로 유지됩니다.</span><span id="flattenDesc" hidden>제목과 본문을 한 줄로 이어 붙입니다.</span><span id="themeDesc" hidden>꾸미기 설정은 이 브라우저에 자동 저장됩니다. 크랙 채팅 화면의 스타일은 그대로 유지됩니다.</span><span id="sideDesc" hidden>넓은 화면에서는 왼쪽 또는 오른쪽에 표시합니다. 좁은 화면에서는 아래쪽에 표시합니다.</span></div>
+  <div id="rmBubble" role="tooltip" hidden aria-hidden="true"></div></aside><div hidden><span id="aiGeminiCapDesc" hidden>추론과 최종 답변이 함께 쓰는 토큰 한도입니다. 이 방의 모델별로 저장됩니다. 한도를 높이면 사용량과 비용이 늘 수 있습니다.</span><span id="aiScopeDesc" hidden>단기 기억은 대상 로그와 지침으로 작성합니다. 관계도와 목표에는 기존 관계도, 지난 단기 기억과 최근 장기 기억 최대 10개가 함께 전달됩니다. 이번 단기 기억 원문과 기존 목표는 보내지 않습니다.</span><span id="aiCountDesc" hidden>최근 5턴을 뺀 실제 요약 분량입니다. 숫자를 바꾸고 Enter를 누르거나 칸을 벗어나면 적용되며 새 턴마다 늘어납니다. 처음부터 선택하면 시작 상황(0턴)도 포함합니다. 카운트 초기화 또는 0 입력 시 지금까지의 대화를 건너뛰고 다음 턴부터 셉니다. 대화와 기억은 삭제하지 않습니다.</span><span id="aiExplain" hidden></span><span id="aiCostDesc" hidden>기본 1회로 요약하고, 교정할 카드가 있으면 모아 한 번 더 요청합니다. 연결 테스트는 가상 예시만 보냅니다. 외부 요청과 연결 테스트 모두 비용이 발생할 수 있습니다.</span><span id="aiReasonNote" hidden></span><span id="aiKeyNote" hidden>키와 선택한 모델은 제공사별로 Tampermonkey에 저장되며 다른 방에서도 쓸 수 있습니다.</span><span id="aiModelNote" hidden></span><span id="aiEpochDesc" hidden>로그에서 날짜를 알 수 없을 때만 사용합니다. 선택 사항입니다.</span><span id="aiExportRulesDesc" hidden>저장 전 수정 사항을 포함한 지침 전문을 TXT 파일로 내려받습니다. 대화 로그와 API 키는 포함하지 않습니다. 이 방에 적용하려면 지침 저장을 누르세요.</span><span id="aiSaveRulesDesc" hidden>편집한 지침과 작품 속 기준 시점을 이 방에 저장합니다. 다음 요약부터 적용됩니다. 닫아도 같은 방에서는 작성 중인 내용이 유지됩니다. 새로고침하거나 다른 방으로 이동하면 저장 전 수정 사항은 사라집니다.</span><span id="aiBackupDesc" hidden>교체 전 원본 한 회분을 이 방에 보관합니다. 다음 메시지를 보내기 전에만 원복할 수 있습니다.</span><span id="autoSelectDesc" hidden>이번 입력을 우선합니다. 관련 기억이 없거나 OOC를 직접 넣으면 자동 주입을 건너뜁니다. 일반 메시지를 전송할 때만 작동하며, 선별 설정은 이 브라우저에 방별로 저장됩니다.</span><span id="limitDesc" hidden>최대 개수를 직접 입력할 수 있습니다.</span><span id="recentDesc" hidden>0~20개 · 0이면 이번 입력만 사용</span><span id="budgetDesc" hidden>300~8,000자 · 지침 포함</span><span id="ruleDesc" hidden>이 방에서 자동으로 넣는 기억 앞에만 붙습니다. 기본 지침을 선택해도 내 지침은 남습니다. 변경 사항은 저장 후 적용됩니다.</span><span id="restoreDesc" hidden>선별한 기억을 오래된 순으로 직전 AI 답변에 임시로 붙입니다. 남은 공간에 맞는 온전한 기억만 사용하고 새 답변이 오면 원문을 복원합니다. 전송 중에는 복구용 원문을 기기에 보관하며 다른 탭에 임시 문구가 보이거나 수정 표시가 남을 수 있습니다.</span><span id="previewDesc" hidden>비워 두면 채팅 입력창의 내용을 사용합니다. 시험 입력은 전송되지 않습니다. 실제 전송량은 남은 공간에 따라 달라질 수 있습니다.</span><span id="manualDesc" hidden>전체 선택은 모든 페이지에 적용됩니다. 검색 중에는 검색 결과만 추가로 선택합니다. 선택 해제는 검색 밖의 선택도 지웁니다. 선택한 기억은 오래된 순으로 입력창에 붙습니다. 미리보기에서 삽입 내용을 확인할 수 있습니다.</span><span id="formatDesc" hidden>수동 삽입과 자동 주입에 함께 적용됩니다. 앞뒤 공백과 줄바꿈은 그대로 유지됩니다.</span><span id="flattenDesc" hidden>제목과 본문을 한 줄로 이어 붙입니다.</span><span id="themeDesc" hidden>꾸미기 설정은 이 브라우저에 자동 저장됩니다. 크랙 채팅 화면의 스타일은 그대로 유지됩니다.</span><span id="sideDesc" hidden>넓은 화면에서는 왼쪽 또는 오른쪽에 표시합니다. 좁은 화면에서는 아래쪽에 표시합니다.</span></div>
   <output id="toast" role="status" hidden></output>`;
   const panel=root.querySelector('aside');
   const dismissHelp=(()=>{
@@ -2360,7 +2383,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     button.dataset.auto=held?'busy':s.recover?'recovery':on?'on':waiting?'waiting':'off';
     badge.hidden=!(held||s.recover||on||waiting);
     badge.style.background=held||waiting?'#3389ff':s.recover?'#ef8d02':'#13b674';
-    $('room').textContent='v2.2.0  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
+    $('room').textContent='v2.2.1  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
     $('recovery').hidden=!s.recover;
     $('loading').textContent=s.task&&!held?'장기기억을 읽고 있습니다'+(s.task.progress?' · '+fmt(s.task.progress)+'개':'…'):'';
     $('error').textContent=s.err;
@@ -2886,7 +2909,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     function showDiagnostic(d){
       const count=n=>Number.isSafeInteger(n)?String(n):'미제공';
       const tokens='토큰 · 입력 '+count(d.promptTokens)+' / 추론 '+count(d.thinkingTokens)+' / 답변 '+count(d.outputTokens)+' / 전체 '+count(d.totalTokens);
-      const lines=['RE-Member v2.2.0 · Gemini · '+d.stage+' · '+d.code,
+      const lines=['RE-Member v2.2.1 · Gemini · '+d.stage+' · '+d.code,
         '모델 '+d.model+' · 추론 '+(d.reasoning==='default'?'모델 기본값':d.reasoning),
         'HTTP '+(d.http||'응답 없음')+(d.service?' · '+d.service:'')+' · '+(d.ms==null?'시간 미확인':(d.ms/1000).toFixed(1)+'초'),
         '요청 슬롯 '+d.slots+'개 · 출력 한도 '+count(d.limit)];
@@ -2910,6 +2933,9 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       if(!present(x))return;
       const b=!!x.job;
       $('aiFields').disabled=b;
+      $('aiTurnCount').disabled=b||!!x.rangeCtrl;
+      $('aiCountReset').disabled=b||!!x.rangeCtrl;
+      if(b)$('aiSavedToast').textContent='';
       for(const field of $('aiDiff').querySelectorAll('input,textarea'))field.disabled=b;
       $('aiModeText').textContent=modes[x.conf.mode];
       $('aiCancel').hidden=!b;
@@ -3291,7 +3317,16 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         return str;
       }
       async function plan({page,checkpoint:cp=null,cards=[],prefix='',check=()=>{},progress=()=>{},
-        countOnly=false,fromStart=false,longPage,previousGroups=[]}){
+        countOnly=false,fromStart=false,longPage,previousGroups=[],adjust=null,known=null}){
+        const editing=adjust!==null;
+        if(editing){
+          ensure(Number.isSafeInteger(adjust)&&adjust>=0&&adjust<=Number.MAX_SAFE_INTEGER-DELAY,'요약할 턴 수에 0 이상의 정수를 입력하세요.');
+          cp=null;fromStart=false;
+        }
+        const opening=cp?.manual==='start'?cp.start:null;
+        if(opening){cp=null;fromStart=true;}
+        let boundary=null;
+        const sourceOf=point=>point.manual==='reset'?'초기화 이후':point.manual==='number'?'직접 지정':'직전 교체 이후';
         if(cp)ensure(cp.end&&cp.head&&Number.isInteger(cp.through)&&cp.through>=0&&Number.isInteger(cp.total)&&
           cp.total>=cp.through&&cp.total-cp.through<=DELAY,broken);
         const markers=new Set(previousGroups.filter(Boolean).map(String)),seen=new Map(),cursors=new Set(),rows=[];
@@ -3306,7 +3341,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
           if(!firstData){
             firstData=data;head=id(data.messages[0]);total=totalNumber(data);
             const latest=data.messages[0];
-            if(!countOnly&&latest)ensure(!latest.error&&!latest.isDeleted&&latest.role!=='user'&&
+            if((editing||!countOnly)&&latest)ensure(!latest.error&&!latest.isDeleted&&latest.role!=='user'&&
               !['error','timeout','failed','canceled','cancelled'].includes(String(latest.status).toLowerCase()),
               '최신 답변이 완성되어야 요약할 수 있습니다.');
           }
@@ -3327,23 +3362,52 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
           ensure((complete||seen.size>before)&&(!next||!cursors.has(String(next))),'중복된 대화 페이지가 반환되어 중단했습니다.');
           ({turns,intro}=group(rows,complete));
           if(!countOnly&&n>1)progress('대화 '+turns.length+'턴 확인 중');
-          if(cp){
+          if(editing){
+            // Load one extra completed turn to record the boundary. A selected
+            // interval stays anchored as new messages arrive, until a verified save.
+            const wanted=adjust?adjust+DELAY:0;
+            if(complete||turns.length>wanted){
+              ensure(head&&head===id(turns[0]?.reply||intro?.reply),'최신 답변이 완성된 뒤 다시 시도하세요.');
+              ensure(turns.length>=wanted,'최근 5턴을 제외하면 최대 '+Math.max(0,turns.length-DELAY)+'턴까지 선택할 수 있습니다.');
+              active=count=wanted;
+              if(complete)total=turns.length;
+              else if(!total||total<turns.length){
+                // A short re-read might not reach the beginning of a room we just counted.
+                if(known?.head===head&&known.total>=turns.length)total=known.total;
+                else{total=active;relative=true;}
+              }
+              const edge=id(turns[wanted]?.reply);
+              if(edge){
+                const base=total-wanted;
+                boundary={manual:adjust?'number':'reset',head:edge,end:edge,total:base,through:base,relative,held:[]};
+              }else{
+                // Selecting all regular turns includes the original prologue once.
+                includeIntro=!!intro;
+                boundary={manual:'start',start:id(intro?.reply||turns.at(-1)?.reply)};
+              }
+              source=adjust?'직접 지정':'초기화 이후';
+              break;
+            }
+          }else if(cp){
             const headIndex=turns.findIndex(t=>id(t.reply)===cp.head);
             const endIndex=turns.findIndex(t=>id(t.reply)===cp.end);
             const anchored=endIndex>=0||cp.end===id(intro?.reply);
             if(countOnly&&headIndex>=0){
               count=headIndex;total=cp.total+count;active=total-cp.through;
-              source='직전 교체 이후';relative=!!cp.relative;break;
+              source=sourceOf(cp);relative=!!cp.relative;break;
             }
             if(anchored){
               active=endIndex>=0?endIndex:turns.length;
               count=Math.max(0,active-(cp.total-cp.through));total=cp.through+active;
-              source='직전 교체 이후';relative=!!cp.relative;
+              source=sourceOf(cp);relative=!!cp.relative;
               break;
             }
             ensure(!complete,broken);
           }else if(fromStart){
-            if(complete){total=count=active=turns.length;includeIntro=!!intro;source='처음부터';break;}
+            if(complete){
+              ensure(!opening||opening===id(intro?.reply||turns.at(-1)?.reply),broken);
+              total=count=active=turns.length;includeIntro=!!intro;source=opening?'직접 지정 · 처음부터':'처음부터';break;
+            }
           }else{
             prior=previous(turns,markers,stamp);
             // A real update marker on an older page outranks a timestamp estimate.
@@ -3395,7 +3459,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
           checkpoint={head,end:id(targets.at(-1)?.reply||intro.reply),total,through:last,relative,
             held:turns.slice(0,skipped).reverse().map(t=>id(t.reply))};
         }
-        return {head,first,last,count,skipped,logs,checkpoint,note,relative,approximate,total,atStart:complete&&turns.length<=DELAY};
+        return {head,first,last,count,skipped,selected:normal,boundary,logs,checkpoint,note,relative,approximate,total,atStart:complete&&turns.length<=DELAY};
       }
       return {plan};
     })();
@@ -3468,9 +3532,10 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     function settingsMessage(x,text='',bad=false){
       if(!present(x))return;
       clearTimeout(x.feedbackTimer);
-      const el=$('aiSaved');
-      el.textContent=text;el.classList.toggle('bad',bad);
-      if(text&&!bad)x.feedbackTimer=setTimeout(()=>{if(present(x))el.textContent='';},2200);
+      const el=$('aiSaved'),pop=$('aiSavedToast');
+      el.textContent=bad?text:'';el.classList.toggle('bad',bad);
+      pop.textContent=bad?'':text;
+      if(text&&!bad)x.feedbackTimer=setTimeout(()=>{if(present(x))pop.textContent='';},2200);
     }
     function guideMessage(text='',bad=false){
       const el=$('aiRuleStatus');
@@ -3627,8 +3692,10 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       };
     }
     function enter(s){
-      if(ctx){cancelSave(ctx);clearTimeout(ctx.feedbackTimer);ctx.job?.ctrl.abort();ctx.meter?.abort();}
-      $('aiSaved').textContent='';guideMessage();resetDiagnostic();
+      if(ctx){cancelSave(ctx);clearTimeout(ctx.feedbackTimer);ctx.job?.ctrl.abort();ctx.meter?.abort();ctx.rangeCtrl?.abort();}
+      $('aiSaved').textContent='';$('aiSavedToast').textContent='';
+      $('aiTurnCount').value='';$('aiTurnError').textContent='';$('aiTurnCount').setAttribute('aria-invalid','false');
+      guideMessage();resetDiagnostic();
       ctx=null;$('aiKey').value='';$('aiDiff').replaceChildren();
       if(!s.room)return;
       const x=ctx={s,job:null,draft:null,time:0,seen:'',pending:'',signal:'',counterId:'',meter:null};
@@ -3745,7 +3812,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const text=fullInstructions($('aiInstructions').value);
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/plain;charset=utf-8'}));
-      a.download='Crack-RE-Member-Instructions-2.2.0.txt';
+      a.download='Crack-RE-Member-Instructions-2.2.1.txt';
       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);
     });
     $('aiClear').onclick=action(x=>{
@@ -3892,21 +3959,111 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     function rememberIntro(x,p){
       if(p.atStart&&p.head&&!read(x,'from-start',false))save(x,'from-start',true);
     }
-    async function planFor(x,signal,cp,check,cards=[],countOnly=false,firstLong=null){
+    async function planFor(x,signal,cp,check,cards=[],countOnly=false,firstLong=null,adjust=null){
       const p=await turnWindow.plan({checkpoint:cp,cards,prefix:x.s.oocPrefix,
-        countOnly,check,previousGroups:previousAlerts(x),fromStart:!cp&&read(x,'from-start',false),
+        countOnly,adjust,known:x.knownTurns,check,previousGroups:previousAlerts(x),fromStart:!cp&&read(x,'from-start',false),
         page:cursor=>historyPage(x,signal,cursor),longPage:cursor=>!cursor&&firstLong?firstLong:summaryPage(x,signal,'longTerm',cursor),
         progress:line=>{if(!countOnly&&present(x))$('aiRange').textContent=line;}});
-      check();rememberIntro(x,p);
+      check();if(adjust===null)rememberIntro(x,p);
       return p;
     }
     function showRange(x,p){
       if(!present(x))return;
       $('aiCount').textContent=(p.approximate?'추정 ':'')+'진행 '+p.count+'턴';
       $('aiRange').textContent=p.note;
+      if(p.head&&!p.relative)x.knownTurns={head:p.head,total:p.total};
+      x.turnValue=String(p.selected??0);
+      if(!x.rangeDirty&&!x.rangeError)$('aiTurnCount').value=x.turnValue;
     }
+    function rangeError(x,text=''){
+      x.rangeError=text;
+      $('aiTurnError').textContent=text;
+      $('aiTurnCount').setAttribute('aria-invalid',String(!!text));
+    }
+    function revertTurnInput(x){
+      x.rangeDirty=false;rangeError(x);
+      $('aiTurnCount').value=x.turnValue??'';
+      soon();
+    }
+    // Store only a room-local message boundary. No external model, memory write
+    // or update banner is needed to correct the displayed estimate.
+    async function changeBoundary(x,n,group,ctrl){
+      const {signal}=ctrl;
+      const check=()=>{
+        checkRoom(x,signal);
+        ensure(!x.job&&groupId()===group&&belongs(x,group),sameTurnMsg);
+        ensure(!busy(x.s)&&!x.s.recover,pendingMsg);
+      };
+      check();
+      ensure(navigator.locks?.request,'브라우저 잠금 기능을 확인하세요.');
+      await navigator.locks.request('crack-re-member/summary/'+x.s.room.chat,{ifAvailable:true},async held=>{
+        ensure(held,'다른 탭에서 이 방을 처리하고 있습니다.');
+        check();
+        const st=stateOf(x);
+        const p=await planFor(x,signal,null,check,[],true,null,n);
+        check();
+        const top=(await historyPage(x,signal,null,2)).messages[0];
+        check();
+        ensure(p.boundary&&top?._id===p.head&&(!messageIdOK(top.messageGroupId)||top.messageGroupId===group),sameTurnMsg);
+        ensure(!top.error&&!top.isDeleted&&top.role!=='user'&&!['start','pending','generating','queued','streaming','processing','in_progress','in-progress','failed','canceled','cancelled','timeout','error'].includes(String(top.status||top.generationStatus||top.state||'').toLowerCase()),pendingMsg);
+        const live=stateOf(x);
+        ensure(sameCheckpoint(live.checkpoint,st.checkpoint),'다른 탭에서 요약 진도가 달라졌습니다. 다시 확인하세요.');
+        save(x,'state',{...live,checkpoint:p.boundary});
+        x.counterId=group;x.pending='';x.signal=group;
+        x.rangeDirty=false;rangeError(x);
+        clearDraft(x);
+        $('aiContext').textContent='';
+        showRange(x,p);
+        report(x,n?'요약 범위 변경 완료':'카운트 초기화 완료');
+        if(!ready(x)&&!x.invalid&&!x.editing)settingsMessage(x,'자동 저장됨');
+      });
+    }
+    function applyTurnEdit(x,reset=false){
+      if(!present(x)||x.job||x.rangeTask||(!reset&&!x.rangeDirty))return;
+      const el=$('aiTurnCount'),value=reset?'0':el.value.trim();
+      if((!reset&&el.validity?.badInput)||(value&&!/^\d+$/.test(value))||!Number.isSafeInteger(Number(value))){
+        rangeError(x,'0 이상의 정수를 입력하세요. 칸을 비우면 기존 범위로 돌아갑니다.');return;
+      }
+      if(!value){revertTurnInput(x);return;}
+      if(x.draft&&!window.confirm('요약 범위를 바꾸면 검토 중인 초안이 사라집니다. 계속하시겠습니까?')){
+        revertTurnInput(x);return;
+      }
+      const group=groupId();
+      x.rangeDirty=false;x.pending='';x.meter?.abort();
+      rangeError(x);
+      const ctrl=x.rangeCtrl=new AbortController();
+      controls(x);
+      x.rangeTask=changeBoundary(x,Number(value),group,ctrl).then(()=>true).catch(e=>{
+        if(present(x)&&!ctrl.signal.aborted){
+          rangeError(x,errorText(e)+' 기존 범위는 유지됩니다. 숫자를 고치거나 칸을 비워 주세요.');
+          x.counterId='';
+        }
+        return false;
+      }).finally(()=>{
+        x.rangeTask=null;x.rangeCtrl=null;
+        if(present(x)){controls(x);soon();}
+      });
+    }
+    const turnInput=$('aiTurnCount');
+    turnInput.oninput=()=>{
+      const x=ctx;if(!present(x)||x.job||x.rangeTask)return;
+      x.rangeDirty=true;x.pending='';rangeError(x);
+    };
+    turnInput.onblur=()=>{
+      const x=ctx;
+      if(!present(x))return;
+      if(x.rangeDirty)applyTurnEdit(x);
+    };
+    turnInput.onkeydown=e=>{
+      if(e.isComposing||!present(ctx))return;
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();revertTurnInput(ctx);turnInput.blur();}
+      else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();turnInput.blur();}
+    };
+    // Keep the blur save from racing the user's reset click.
+    $('aiCountReset').onmousedown=e=>{if(e.button===0&&root.activeElement===turnInput)e.preventDefault();};
+    $('aiCountReset').onclick=action(x=>applyTurnEdit(x,true));
     async function counter(force=false){
-      const x=ctx;if(!present(x)||x.job||x.meter||busy(x.s)||x.s.recover)return;
+      const x=ctx;if(!present(x)||x.job||x.rangeTask||x.meter||busy(x.s)||x.s.recover)return;
       const id=groupId();
       if(!force&&(!id||id===x.counterId||document.hidden||panel.hidden&&x.conf.mode==='watch'||x.s.tab!=='ai'&&x.conf.mode==='watch'))return;
       if(id&&!belongs(x,id))return;
@@ -3987,13 +4144,15 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       await compare(j,record,restore,true);
       await head(j);guard(j);
       const finalBackup={...backup,restored:restore,phase:restore?'restored':'complete'};
-      save(x,'state',{checkpoint:restore?backup.previous:record.next,backup:finalBackup});
+      // Restoring a card must not undo a newer, explicit adjustment of the counter.
+      const keepRange=restore&&st.checkpoint?.manual&&!sameCheckpoint(st.checkpoint,backup.next);
+      save(x,'state',{checkpoint:restore?(keepRange?st.checkpoint:backup.previous):record.next,backup:finalBackup});
       x.backup=finalBackup;x.counterId=j.group;x.observed=null;x.sampled=false;
       clearDraft(x);x.seen=j.group;
       if(restore){
-        $('aiCount').textContent='원복 전 진도 복구';$('aiRange').textContent='이전 성공 지점부터 다시 계산합니다.';
+        $('aiCount').textContent='원복 전 진도 복구';$('aiRange').textContent='저장된 기준점에서 다시 계산합니다.';
         x.counterId='';j.recount=true;
-      }else showRange(x,{count:0,note:record.note+' · 교체 확인 완료'});
+      }else showRange(x,{count:0,note:'교체 확인 완료 · 다음 요약 대기'});
       report(x,restore?'원복 완료':'교체 완료',j.done+'개 저장 · '+countText(record.cards)+' 대조 완료',false,true);
     }
     // Read only title and body. Never give a provider server IDs, timestamps or other row metadata.
@@ -4340,7 +4499,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         if(j.group&&id&&id!==j.group){j.reason=sameTurnMsg;j.ctrl.abort();}
         return;
       }
-      if(document.hidden)return;
+      if(document.hidden||x.rangeTask||x.rangeDirty||x.rangeError||root.activeElement===$('aiTurnCount'))return;
       if(!belongs(x,id)){
         if(messageIdOK(id)&&!x.warned){
           x.warned=true;report(x,'이전 채팅방 화면 감지','새 채팅방이 열리기를 기다립니다. 계속 표시되면 새로고침하세요.',true);
@@ -4451,6 +4610,14 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     async function launch(x,action,obj){
       if(!present(x)||x.job)return;
       const chatAction=!['test','models'].includes(action);
+      if(chatAction){
+        // A click straight from the number field must wait for its blur save.
+        if(x.rangeDirty&&action!=='restore')applyTurnEdit(x);
+        if(x.rangeTask&&!(await x.rangeTask)&&action!=='restore')return;
+        if(!present(x)||x.job||x.rangeTask)return;
+        if(action==='restore'&&(x.rangeError||x.rangeDirty))revertTurnInput(x);
+        if(x.rangeError||x.rangeDirty)return;
+      }
       x.meter?.abort();
       const j=x.job={x,action,group:chatAction?groupId():'',ctrl:new AbortController(),done:0,version:obj?.version,
         submitted:false,writing:false,warn:chatAction&&action!=='check'};
