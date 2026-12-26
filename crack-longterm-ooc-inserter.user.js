@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Crack RE-Member
 // @namespace    https://github.com/hawguking/Crack-Longterm-OOC-Inserter
-// @version      2.2.1
-// @description  장기기억을 직접 삽입하거나 대화에 맞게 자동 주입합니다. 선택한 외부 API로 단기 기억·관계도·목표를 요약하고 교체할 수 있습니다.
+// @version      2.3.0
+// @description  장기기억 주입과 API 요약의 전체 기본값 및 채팅방별 설정을 지원합니다. 단기 기억·관계도·목표를 검토하고 교체할 수 있습니다.
 // @author       Hawguking
 // @homepageURL  https://github.com/hawguking/Crack-Longterm-OOC-Inserter
 // @supportURL   https://github.com/hawguking/Crack-Longterm-OOC-Inserter/issues
@@ -286,15 +286,66 @@
       pageSize:loadPageSize()
     };
   }
+  // A room inherits preferences, never another room's history, drafts or credentials.
+  const GLOBAL_KEY='rm-lab-v2/defaults';
+  const numberNames=['limit','recent','budget'];
+  const readGlobal=(strict=false)=>{
+    try{
+      const v=JSON.parse(GM_getValue(GLOBAL_KEY,'{}'));
+      if(v&&typeof v==='object'&&!Array.isArray(v))return v;
+    }catch{}
+    if(strict)throw new ReplyError('전체 설정을 읽지 못했습니다. Tampermonkey 저장 권한을 확인하세요.');
+    return {};
+  };
+  function injectionDefaults(base){
+    const o=base.injection||{};
+    return {armed:o.armed===true,limit:intIn(o.limit,1,Number.MAX_SAFE_INTEGER,3),
+      recent:intIn(o.recent,0,20,4),budget:intIn(o.budget,300,EDIT_CAP,4000),
+      custom:o.custom===true,personal:typeof o.personal==='string'?o.personal:RULE};
+  }
+  function injectionPrefs(room,base){
+    const d=injectionDefaults(base);
+    const config=room&&readPref('settings:'+room.path),rule=room&&readPref('rule:'+room.path);
+    const active=room&&readPref('auto:'+room.path);
+    return {armed:!!room&&(typeof active==='boolean'?active:d.armed),
+      custom:rule?rule.enabled===true:d.custom,personal:typeof rule?.text==='string'?rule.text:d.personal,
+      limit:intIn(config?.limit,1,Number.MAX_SAFE_INTEGER,d.limit),
+      recent:intIn(config?.recent,0,20,d.recent),budget:intIn(config?.budget,300,EDIT_CAP,d.budget)};
+  }
+  function formatPairs(prefs){
+    return [[PREFIX_STORAGE_KEY,prefs.oocPrefix],[SUFFIX_STORAGE_KEY,prefs.oocSuffix],
+      [PAGE_SIZE_STORAGE_KEY,prefs.pageSize],[FLATTEN_MEMORIES_STORAGE_KEY,prefs.flattenMemories],[INCLUDE_TITLE_STORAGE_KEY,prefs.includeTitle]];
+  }
+  // Stage a short group of writes. If a quota/permission check fails, undo this group's writes only.
+  function writePreferences(local,managed=[]){
+    const undo=[];
+    try{
+      for(const [key,value] of local){
+        const old=localStorage.getItem(key),next=value==null?null:String(value);
+        if(old===next)continue;
+        const put=v=>v===null?localStorage.removeItem(key):localStorage.setItem(key,v);
+        put(next);
+        undo.push(()=>{if(localStorage.getItem(key)===next)put(old);});
+      }
+      for(const [key,value] of managed){
+        const old=GM_getValue(key,null),next=JSON.stringify(value);
+        if(old===next)continue;
+        GM_setValue(key,next);
+        undo.push(()=>{if(GM_getValue(key,null)===next)old==null?GM_deleteValue(key):GM_setValue(key,old);});
+        if(GM_getValue(key,null)!==next)throw new Error();
+      }
+    }catch{
+      let failed=false;
+      for(const rollback of undo.reverse())try{rollback();}catch{failed=true;}
+      throw new ReplyError(failed?'일부 설정을 복구하지 못했습니다. 새로고침해 확인하세요.':'설정을 저장하지 못했습니다. 저장 공간과 Tampermonkey 권한을 확인하세요.');
+    }
+  }
   function freshState(room) {
-    const config=room && readPref('settings:'+room.path);
-    const rule=room && readPref('rule:'+room.path);
+    const base=readGlobal();
     return {
-      room,...formatSettings(),custom:rule?.enabled===true,
-      personal:typeof rule?.text==='string'?rule.text:RULE,limit:intIn(config?.limit,1,Number.MAX_SAFE_INTEGER,3),
-      recent:intIn(config?.recent,0,20,4),budget:intIn(config?.budget,300,EDIT_CAP,4000),
+      room,base,...formatSettings(),...injectionPrefs(room,base),
       tab:'auto',rows:[],index:null,head:'',at:0,query:'',page:1,selected:new Set(),expanded:new Set(),
-      only:false,task:null,err:'',hook:null,armed:room && loadBooleanSetting(activeKey(room),false),
+      only:false,task:null,err:'',hook:null,
       checked:false,checking:false,recover:false,storageOK:false,working:false,
       last:null,manualBlock:'',preview:null,seq:0,msg:'',bad:false,autoRetryAt:0
     };
@@ -875,8 +926,7 @@
   function persistSwitch(s,enabled) {
     s.armed=enabled;
     try {
-      if (enabled) localStorage.setItem(activeKey(s.room),'true');
-      else localStorage.removeItem(activeKey(s.room));
+      localStorage.setItem(activeKey(s.room),String(enabled));
     } catch { toast('켜짐 상태를 저장하지 못했습니다. 방을 다시 열 때 확인해 주세요.',true); }
   }
   function turnOff(s) {
@@ -1442,7 +1492,7 @@
 
   const host=document.createElement('div');
   host.id=PANEL_ID;
-  host.dataset.oocVersion='2.2.1';
+  host.dataset.oocVersion='2.3.0';
   const root=host.attachShadow({mode:'closed'});
   const $=id=>root.getElementById(id);
   const items=sel=>Array.from(root.querySelectorAll(sel));
@@ -1462,6 +1512,7 @@
     restore:'<path d="M3 4v6h6m-6 0a9 9 0 1 1 2 8m7-11v5l3 2"/>',
     search:'<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
     copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5v-.5Q15 3 13 3H5Q3 3 3 5v8q0 2 2 2h.5"/>',
+    settings:'<path d="M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
     power:'<path d="M12 2v10M7 5a9 9 0 1 0 10 0"/>',
     check:'<path d="m4 12 5 5L20 6"/>'
   };
@@ -1923,6 +1974,66 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
 #aiGeminiRow{margin-top:10px;flex-wrap:wrap}
 #ai #aiGeminiRow select{width:min(57%,192px)}
 #aiGeminiRow label{margin:0}
+/* Shared preferences are edited in a separate dialog, also outside chat routes. */
+#scopeBar{flex:none;margin:0 var(--pad) 3px;gap:6px;border-radius:11px;background:var(--tile);padding:2px 7px}
+#scopeBar button{white-space:nowrap;padding-inline:6px;font-size:.86em;min-height:33px}
+#globalOpen{color:var(--link)}
+#scopeBar small{font-size:.79em;padding-right:6px}
+#globalDialog{--gpad:24px;position:fixed;inset:0;margin:auto;width:min(654px,calc(100vw - 36px));height:min(750px,calc(100vh - 40px));height:min(750px,calc(100dvh - 40px));max-width:100vw;max-height:100dvh;overflow:hidden;overscroll-behavior:contain;padding:0;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 20px 70px #0004;pointer-events:auto;font:var(--sz,15px)/1.52 var(--font,system-ui);letter-spacing:-.017em;word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+#globalDialog:not([open]){display:none}
+#globalDialog[open]{display:flex;flex-direction:column}
+#globalDialog::backdrop{background:rgb(13 16 25 / .5);backdrop-filter:blur(3px);pointer-events:auto}
+#globalDialog .gMark{display:grid;place-items:center;color:var(--link)}
+.gTop{padding:18px var(--gpad) 0;flex:none}
+#globalHint{margin:6px 0 16px}
+#gScroll{padding:20px var(--gpad) 22px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;overflow-anchor:none}
+.gBottom{padding:14px var(--gpad) max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--line);flex:none}
+#gError{padding-bottom:8px;max-height:15dvh;overflow:auto}
+#globalSave,#globalCancel{min-height:42px;padding-inline:18px}
+#globalImport{color:var(--link)}
+#globalDialog :is(label:not(.measure),.gTitle){font-weight:630}
+#globalDialog .gTitle{margin:16px 0 5px;min-height:28px}
+#globalDialog label.gTitle{display:block}
+#globalDialog .pref:first-child{padding-top:0}
+#globalDialog textarea{margin:5px 0 7px;line-height:1.7;padding:12px 14px;resize:vertical}
+#globalDialog .gNumbers,.gGrid{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#globalDialog .gNumbers{padding:16px 0 2px;border-top:1px solid var(--line);font-size:.94em}
+#globalDialog .gNumbers small,#globalDialog input+small{margin-top:4px}
+#globalDialog input[type=number],#globalDialog .gGrid :is(select,input),#gKey{display:block;background:var(--bg);border:1px solid var(--light);width:100%;min-height:41px;padding:8px 11px}
+#globalDialog input[type=number]{text-align:left;font-variant-numeric:tabular-nums}
+#globalDialog .gGrid{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+#globalDialog .gGrid label>* ,#globalDialog input[type=number]{margin-top:6px}
+#globalDialog .gGrid label{min-width:0}
+#globalDialog #gModelGrid.listed{grid-template-columns:minmax(0,1fr)}
+#gMode,#gCap{max-width:58%;min-width:115px}
+#gModeInfo{margin:8px 0 16px}
+#gModelStatus{margin-top:5px}
+#gInstructions{min-height:220px}
+#gExample{white-space:pre-wrap;word-break:normal}
+#gStyle .rmInfo{display:none}
+@container(max-width:370px){#scopeBar{margin-inline:10px}#scopeBar button{font-size:12px;padding-inline:3px}#scopeBar small{font-size:12px}}
+@media(max-width:550px){
+ #globalDialog{--gpad:16px;width:calc(100vw - 12px);height:calc(100dvh - 14px);border-radius:16px;font-size:clamp(14px,var(--sz),16px)}
+ .gTop{padding-top:11px}#globalHint{margin:5px 0 12px}
+ #globalDialog .segments button{font-size:clamp(11px,3.48vw,15px);white-space:nowrap;padding-inline:0}
+ #globalDialog .gNumbers{grid-template-columns:1fr;gap:8px}
+ #globalDialog .gNumbers label{display:grid;grid-template-columns:1fr 98px;align-items:center}
+ #globalDialog .gNumbers small{grid-column:1;grid-row:2;margin:0}
+ #globalDialog .gNumbers input{grid-column:2;grid-row:1/3;margin:0;text-align:center}
+ #globalDialog .gGrid{gap:8px}#gScroll{padding-block:16px}
+ #globalDialog #gModelGrid{grid-template-columns:minmax(0,1fr)}
+ #globalDialog .gBottom .row{gap:5px}#globalSave,#globalCancel{padding:8px 11px;white-space:nowrap}
+ #globalImport{font-size:.82em;padding:4px 0;white-space:nowrap}
+}
+@media(max-width:365px){
+ #globalDialog{--gpad:11px}#globalSave,#globalCancel{font-size:13px;padding-inline:8px}
+ #globalImport{font-size:12px}#globalImport svg{display:none}
+}
+@media(max-height:500px){
+ #scopeBar{margin-bottom:0;padding-block:0}#scopeBar button{min-height:28px}
+ #globalDialog{height:calc(100dvh - 8px)}.gTop{padding-top:4px}#globalHint{display:none}
+ #globalDialog .gBottom{padding-block:6px}#globalSave,#globalCancel{min-height:34px}
+}
 </style>
   <aside hidden role="dialog" aria-label="Crack RE-Member" aria-modal="false">
     <header class="row"><span class="mark">${icon('memory',28)}</span>
@@ -1932,6 +2043,11 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
      <button class="ic" id="theme" aria-label="테마 전환"></button>
      <button class="ic" id="close" title="닫기 (Esc)" aria-label="닫기">${icon('x',21)}</button>
     </header>
+    <div id="scopeBar" class="spread">
+     <button id="globalOpen" type="button" aria-haspopup="dialog" aria-controls="globalDialog" class="bare" title="전체 기본 설정 (Alt+Shift+G)" aria-keyshortcuts="Alt+Shift+G">${icon('settings',16)}전체 기본 설정</button>
+     <small id="scopeInfo">이 방은 기본값 사용 중</small>
+     <button id="followGlobal" type="button" class="bare" hidden>${icon('restore',14)}이 방도 기본값 사용</button>
+    </div>
     <nav aria-label="Crack RE-Member 메뉴"><button data-tab="auto">자동 주입</button><button data-tab="manual">수동 삽입</button><button data-tab="ai">API 요약</button><button data-tab="form">삽입 형식</button></nav>
     <main id="scroll">
      <div id="recovery" class="warning" hidden>
@@ -2001,7 +2117,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         </select></div>
        <small id="aiSaved" role="status" aria-live="polite"></small>
       </fieldset>
-      <div class="spread labSection" id="aiSummaryHead"><span class="rmLabel"><h3>API 요약</h3><button type="button" class="rmInfo" id="aiScopeInfo" aria-label="API 요약 전송 범위 도움말" aria-describedby="aiScopeDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><span class="labPill">v2.2.1</span></div>
+      <div class="spread labSection" id="aiSummaryHead"><span class="rmLabel"><h3>API 요약</h3><button type="button" class="rmInfo" id="aiScopeInfo" aria-label="API 요약 전송 범위 도움말" aria-describedby="aiScopeDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><span class="labPill">v2.3.0</span></div>
       <div class="labBox" aria-live="polite"><div class="spread"><strong id="aiStatus">알림 대기 중</strong><small id="aiModeText"></small></div><small id="aiReport"></small></div>
       <details id="aiDiag" hidden>
        <summary>마지막 Gemini 오류</summary>
@@ -2091,6 +2207,65 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       <small id="busyHint" hidden></small>
     </footer>
   <div id="rmBubble" role="tooltip" hidden aria-hidden="true"></div></aside><div hidden><span id="aiGeminiCapDesc" hidden>추론과 최종 답변이 함께 쓰는 토큰 한도입니다. 이 방의 모델별로 저장됩니다. 한도를 높이면 사용량과 비용이 늘 수 있습니다.</span><span id="aiScopeDesc" hidden>단기 기억은 대상 로그와 지침으로 작성합니다. 관계도와 목표에는 기존 관계도, 지난 단기 기억과 최근 장기 기억 최대 10개가 함께 전달됩니다. 이번 단기 기억 원문과 기존 목표는 보내지 않습니다.</span><span id="aiCountDesc" hidden>최근 5턴을 뺀 실제 요약 분량입니다. 숫자를 바꾸고 Enter를 누르거나 칸을 벗어나면 적용되며 새 턴마다 늘어납니다. 처음부터 선택하면 시작 상황(0턴)도 포함합니다. 카운트 초기화 또는 0 입력 시 지금까지의 대화를 건너뛰고 다음 턴부터 셉니다. 대화와 기억은 삭제하지 않습니다.</span><span id="aiExplain" hidden></span><span id="aiCostDesc" hidden>기본 1회로 요약하고, 교정할 카드가 있으면 모아 한 번 더 요청합니다. 연결 테스트는 가상 예시만 보냅니다. 외부 요청과 연결 테스트 모두 비용이 발생할 수 있습니다.</span><span id="aiReasonNote" hidden></span><span id="aiKeyNote" hidden>키와 선택한 모델은 제공사별로 Tampermonkey에 저장되며 다른 방에서도 쓸 수 있습니다.</span><span id="aiModelNote" hidden></span><span id="aiEpochDesc" hidden>로그에서 날짜를 알 수 없을 때만 사용합니다. 선택 사항입니다.</span><span id="aiExportRulesDesc" hidden>저장 전 수정 사항을 포함한 지침 전문을 TXT 파일로 내려받습니다. 대화 로그와 API 키는 포함하지 않습니다. 이 방에 적용하려면 지침 저장을 누르세요.</span><span id="aiSaveRulesDesc" hidden>편집한 지침과 작품 속 기준 시점을 이 방에 저장합니다. 다음 요약부터 적용됩니다. 닫아도 같은 방에서는 작성 중인 내용이 유지됩니다. 새로고침하거나 다른 방으로 이동하면 저장 전 수정 사항은 사라집니다.</span><span id="aiBackupDesc" hidden>교체 전 원본 한 회분을 이 방에 보관합니다. 다음 메시지를 보내기 전에만 원복할 수 있습니다.</span><span id="autoSelectDesc" hidden>이번 입력을 우선합니다. 관련 기억이 없거나 OOC를 직접 넣으면 자동 주입을 건너뜁니다. 일반 메시지를 전송할 때만 작동하며, 선별 설정은 이 브라우저에 방별로 저장됩니다.</span><span id="limitDesc" hidden>최대 개수를 직접 입력할 수 있습니다.</span><span id="recentDesc" hidden>0~20개 · 0이면 이번 입력만 사용</span><span id="budgetDesc" hidden>300~8,000자 · 지침 포함</span><span id="ruleDesc" hidden>이 방에서 자동으로 넣는 기억 앞에만 붙습니다. 기본 지침을 선택해도 내 지침은 남습니다. 변경 사항은 저장 후 적용됩니다.</span><span id="restoreDesc" hidden>선별한 기억을 오래된 순으로 직전 AI 답변에 임시로 붙입니다. 남은 공간에 맞는 온전한 기억만 사용하고 새 답변이 오면 원문을 복원합니다. 전송 중에는 복구용 원문을 기기에 보관하며 다른 탭에 임시 문구가 보이거나 수정 표시가 남을 수 있습니다.</span><span id="previewDesc" hidden>비워 두면 채팅 입력창의 내용을 사용합니다. 시험 입력은 전송되지 않습니다. 실제 전송량은 남은 공간에 따라 달라질 수 있습니다.</span><span id="manualDesc" hidden>전체 선택은 모든 페이지에 적용됩니다. 검색 중에는 검색 결과만 추가로 선택합니다. 선택 해제는 검색 밖의 선택도 지웁니다. 선택한 기억은 오래된 순으로 입력창에 붙습니다. 미리보기에서 삽입 내용을 확인할 수 있습니다.</span><span id="formatDesc" hidden>수동 삽입과 자동 주입에 함께 적용됩니다. 앞뒤 공백과 줄바꿈은 그대로 유지됩니다.</span><span id="flattenDesc" hidden>제목과 본문을 한 줄로 이어 붙입니다.</span><span id="themeDesc" hidden>꾸미기 설정은 이 브라우저에 자동 저장됩니다. 크랙 채팅 화면의 스타일은 그대로 유지됩니다.</span><span id="sideDesc" hidden>넓은 화면에서는 왼쪽 또는 오른쪽에 표시합니다. 좁은 화면에서는 아래쪽에 표시합니다.</span></div>
+  <dialog id="globalDialog" aria-modal="true" aria-labelledby="globalTitle" aria-describedby="globalHint">
+   <div class="gTop">
+    <div class="row"><span class="gMark">${icon('settings',22)}</span><h2 id="globalTitle" class="wide">전체 기본 설정</h2>
+     <button type="button" class="ic" id="globalClose" aria-label="전체 기본 설정 닫기" title="닫기 (Esc)" autofocus>${icon('x',21)}</button>
+    </div>
+    <small id="globalHint">새 채팅방과 따로 설정하지 않은 항목에 적용됩니다. 방별 설정이 우선합니다.</small>
+    <div class="segments" role="group" aria-label="전체 기본 설정 메뉴">
+     <button data-global-tab="auto">자동 주입</button><button data-global-tab="api">API 요약</button>
+     <button data-global-tab="format">삽입 형식</button><button data-global-tab="look">꾸미기</button>
+    </div>
+   </div>
+   <div id="gScroll">
+    <div data-global-pane="auto">
+     <label class="pref" for="gArmed"><span>장기기억 자동 주입<small>전송할 때 직전 답변에 기억을 임시로 붙였다가 복원합니다.</small></span><input type="checkbox" class="toggle" id="gArmed"></label>
+     <div class="gNumbers">
+      <label for="gLimit">자동 선택 개수<input id="gLimit" type="number" inputmode="numeric" min="1" max="9007199254740991" step="1" required><small>1개 이상</small></label>
+      <label for="gRecent">최근 대화 참조<input id="gRecent" type="number" inputmode="numeric" min="0" max="20" step="1" required><small>0~20개</small></label>
+      <label for="gBudget">추가 분량 상한<input id="gBudget" type="number" inputmode="numeric" min="300" max="8000" step="1" required><small>300~8,000자</small></label>
+     </div>
+     <div class="spread gTitle"><label for="gRule">자동 주입 지침</label><button class="bare" type="button" id="gRuleReset">기본 문구 불러오기</button></div>
+     <textarea id="gRule" rows="6" maxlength="6000" spellcheck="false"></textarea>
+     <small id="gRuleCount"></small>
+    </div>
+    <div data-global-pane="api" hidden>
+     <div class="spread"><label for="gMode">기본 실행 방식</label>
+      <select id="gMode"><option value="watch">감지만</option><option value="draft">자동 초안</option><option value="apply">자동 교체</option></select></div>
+     <small id="gModeInfo"></small>
+     <div class="gGrid"><label for="gProvider">제공사<select id="gProvider"><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="claude">Claude</option></select></label>
+      <label for="gReason">추론 설정<select id="gReason"></select></label></div>
+     <label class="gTitle" for="gKey">API 키</label>
+     <input type="password" id="gKey" autocomplete="new-password" spellcheck="false">
+     <small>제공사별로 모든 방이 함께 씁니다. 비워 두면 기존 키를 유지합니다.</small>
+     <div class="spread gTitle"><label for="gCatalog">모델</label><button class="bare" type="button" id="gFetch">${icon('refresh',15)}목록 새로고침</button></div>
+     <div class="gGrid" id="gModelGrid"><select id="gCatalog"></select>
+      <input type="text" id="gModel" aria-label="기본 모델 ID" placeholder="모델 ID 직접 입력" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+     <small id="gModelStatus" role="status"></small>
+     <div class="spread gap" id="gCapRow" hidden><label for="gCap">출력 한도</label><select id="gCap"><option value="16384">16,384 · 기본</option><option value="32768">32,768</option><option value="65536">65,536</option></select></div>
+     <div class="spread gTitle"><label for="gInstructions">요약 지침</label><button type="button" id="gGuideReset" class="bare">기본 지침 불러오기</button></div>
+     <textarea id="gInstructions" rows="9" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+     <small id="gGuideCount"></small>
+    </div>
+    <div data-global-pane="format" hidden>
+     <label for="gPrefix">앞 문구</label><textarea id="gPrefix" rows="2" maxlength="1000" spellcheck="false"></textarea>
+     <label class="gTitle" for="gSuffix">뒤 문구</label><textarea id="gSuffix" rows="2" maxlength="1000" placeholder="선택 사항" spellcheck="false"></textarea>
+     <small>자동 주입과 수동 삽입에 함께 적용됩니다. 띄어쓰기와 줄바꿈을 그대로 유지합니다.</small>
+     <label class="pref" for="gTitle">기억 제목 포함<input type="checkbox" class="toggle" id="gTitle"></label>
+     <label class="pref" for="gFlatten">기억 줄바꿈 제거<input type="checkbox" class="toggle" id="gFlatten"></label>
+     <label class="pref" for="gPageSize">목록 표시 단위<select id="gPageSize"><option value="30">30개씩</option><option value="50">50개씩</option><option value="100">100개씩</option></select></label>
+     <h3 class="gap">삽입 예시</h3><div class="sample" id="gExample"></div>
+    </div>
+    <div data-global-pane="look" id="gStyle" hidden></div>
+   </div>
+   <div class="gBottom">
+    <small id="gError" class="bad" role="alert"></small>
+    <div class="row"><button id="globalImport" class="bare" type="button" title="이 방에 저장된 자동 주입과 API 요약 설정을 불러옵니다.">${icon('load',15)}이 방 설정 불러오기</button>
+     <span class="wide"></span><button id="globalCancel" type="button">취소</button><button id="globalSave" class="primary" type="button">기본값 저장</button>
+    </div>
+   </div>
+  </dialog>
   <output id="toast" role="status" hidden></output>`;
   const panel=root.querySelector('aside');
   const dismissHelp=(()=>{
@@ -2318,7 +2493,8 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     }
     $('font').value=look.font;
     colorButton(props.cta,props.onCta);
-    if (save) savePreference('look',look);
+    if ($('globalDialog').open) $('globalDialog').style.colorScheme=panel.style.colorScheme;
+    else if (save) savePreference('look',look);
   }
   function installLook() {
     for (const [id,name] of [...Object.entries(schemes).map(([id,v])=>[id,v[0]]),['custom','직접 설정']]) {
@@ -2383,7 +2559,8 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     button.dataset.auto=held?'busy':s.recover?'recovery':on?'on':waiting?'waiting':'off';
     badge.hidden=!(held||s.recover||on||waiting);
     badge.style.background=held||waiting?'#3389ff':s.recover?'#ef8d02':'#13b674';
-    $('room').textContent='v2.2.1  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
+    memoryLab.scopeStatus();
+    $('room').textContent='v2.3.0  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
     $('recovery').hidden=!s.recover;
     $('loading').textContent=s.task&&!held?'장기기억을 읽고 있습니다'+(s.task.progress?' · '+fmt(s.task.progress)+'개':'…'):'';
     $('error').textContent=s.err;
@@ -2396,7 +2573,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     for (const b of items('[data-tab]')) {
       const active=b.dataset.tab===s.tab;
       b.setAttribute('aria-pressed',String(active));
-      $(b.dataset.tab).hidden=!active;
+      if (b.dataset.tab!=='style'||!$('globalDialog').open) $(b.dataset.tab).hidden=!active;
     }
     for (const name of ['auto','manual','ai','form']) $(name+'Foot').hidden=s.tab!==name;
     $('busyHint').hidden=!held||s.tab==='auto';
@@ -2442,7 +2619,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
   }
   function closePanel(focus=true) {
     dismissHelp();
-    memoryLab.closeGuide(false);memoryLab.flush();
+    memoryLab.closeDefaults(false,false);memoryLab.closeGuide(false);memoryLab.flush();
     panel.hidden=true;button.setAttribute('aria-expanded','false');
     clearTimeout(previewTimer);clearTimeout(searchTimer);
     state.seq++;state.context=null;state.preview=null;
@@ -2599,23 +2776,8 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     if (hasNote(prefs.oocPrefix)||hasNote(prefs.oocSuffix)) {
       note('앞뒤 문구에서 임시 주입 구분 기호를 지워 주세요.',true);return;
     }
-    const pairs=[[PREFIX_STORAGE_KEY,prefs.oocPrefix],[SUFFIX_STORAGE_KEY,prefs.oocSuffix],
-      [PAGE_SIZE_STORAGE_KEY,prefs.pageSize],[FLATTEN_MEMORIES_STORAGE_KEY,prefs.flattenMemories],[INCLUDE_TITLE_STORAGE_KEY,prefs.includeTitle]];
-    const previous=[];
-    try {
-      for (const [key,value] of pairs) {
-        const old=localStorage.getItem(key);
-        if (old===String(value)) continue;
-        localStorage.setItem(key,String(value));
-        previous.push([key,old]);
-      }
-    } catch {
-      for (const [k,v] of previous.reverse()) {
-        try {if (v==null) localStorage.removeItem(k);else localStorage.setItem(k,v);} catch {}
-      }
-      note('설정을 저장하지 못했습니다. 브라우저의 저장 공간을 확인해 주세요.',true);
-      return;
-    }
+    try {writePreferences(formatPairs(prefs));}
+    catch(e){note(e.message,true);return;}
     Object.assign(s,prefs,{page:1,context:null,bad:false,msg:''});
     changeTab(s.back||'auto');toast('삽입 형식을 저장했습니다.');
   }
@@ -2628,7 +2790,8 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     el.value=String(v);
     if (s[name]===v) return;
     s[name]=v;
-    savePreference('settings:'+s.room.path,{limit:s.limit,recent:s.recent,budget:s.budget});
+    const key='settings:'+s.room.path;
+    savePreference(key,{...readPref(key),[name]:v});
     draw();queuePreview(name==='recent');
   }
   // Same action row as the summary editor. If the shortcut control has not
@@ -2779,6 +2942,11 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
   root.addEventListener('keydown',e=>{
     e.stopPropagation();
     if (e.isComposing) return;
+    if ($('globalDialog').open) {
+      if(e.key==='Escape'){e.preventDefault();memoryLab.closeDefaults();}
+      else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();$('globalSave').click();}
+      return;
+    }
     if ($('aiGuide').open) {
       if (e.key==='Escape') {e.preventDefault();memoryLab.closeGuide();}
       else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();$('aiSaveRules').click();}
@@ -2793,6 +2961,8 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
   });
   window.addEventListener('keydown',e=>{
     if (e.isComposing||e.repeat) return;
+    if (e.altKey&&e.shiftKey&&e.code==='KeyG') {e.preventDefault();memoryLab.openDefaults();return;}
+    if ($('globalDialog').open) return;
     if (e.altKey&&e.shiftKey&&e.code==='KeyM'&&current()) {e.preventDefault();togglePanel();}
     else if (e.key==='Escape'&&!panel.hidden) closePanel();
   });
@@ -2803,7 +2973,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
   window.addEventListener('storage',e=>{
     const s=state;
     if (!s.room || (e.key!==null && e.key!==activeKey(s.room))) return;
-    if (e.newValue!=='true') {
+    if (e.newValue!==null&&e.newValue!=='true') {
       s.armed=false;disconnect(s);updateRoomStatus(s,'다른 탭에서 이 방의 자동 주입을 껐습니다.');
     }
   });
@@ -2909,7 +3079,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     function showDiagnostic(d){
       const count=n=>Number.isSafeInteger(n)?String(n):'미제공';
       const tokens='토큰 · 입력 '+count(d.promptTokens)+' / 추론 '+count(d.thinkingTokens)+' / 답변 '+count(d.outputTokens)+' / 전체 '+count(d.totalTokens);
-      const lines=['RE-Member v2.2.1 · Gemini · '+d.stage+' · '+d.code,
+      const lines=['RE-Member v2.3.0 · Gemini · '+d.stage+' · '+d.code,
         '모델 '+d.model+' · 추론 '+(d.reasoning==='default'?'모델 기본값':d.reasoning),
         'HTTP '+(d.http||'응답 없음')+(d.service?' · '+d.service:'')+' · '+(d.ms==null?'시간 미확인':(d.ms/1000).toFixed(1)+'초'),
         '요청 슬롯 '+d.slots+'개 · 출력 한도 '+count(d.limit)];
@@ -2932,6 +3102,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     function controls(x){
       if(!present(x))return;
       const b=!!x.job;
+      scopeStatus();
       $('aiFields').disabled=b;
       $('aiTurnCount').disabled=b||!!x.rangeCtrl;
       $('aiCountReset').disabled=b||!!x.rangeCtrl;
@@ -3505,7 +3676,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const info=profile(x,p);
       $('aiKey').value='';$('aiKey').placeholder=info.key?'등록된 키 사용 · 변경하려면 입력':'제공사 API 키 입력';
       $('aiClear').disabled=!info.key;
-      const forRoom=initial&&p===x.conf.provider&&!!(x.conf.version||x.conf.model);
+      const forRoom=initial&&p===x.conf.provider;
       catalog(x,info,forRoom?x.conf.model:(info.model||''));
       if(forRoom)reasoning(x,x.conf.reasoning);
     }
@@ -3541,18 +3712,55 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const el=$('aiRuleStatus');
       el.textContent=text;el.classList.toggle('bad',bad);
     }
-    function checkVersion(x){
-      ensure(read(x,'settings',{}).version===x.conf.version,'다른 탭에서 이 방의 설정을 변경했습니다. 새로고침 후 다시 시도하세요.');
+    // Schema 6 room snapshots predate inheritance. Preserve their saved values on upgrade.
+    // New saves keep a mask so changing one option does not pin unrelated defaults.
+    const roomFields=['mode','provider','model','reasoning','geminiCaps','instructions'];
+    const roomLabels={mode:'실행 방식',provider:'API 연결',model:'모델',reasoning:'추론 설정',
+      geminiCaps:'출력 한도',instructions:'요약 지침'};
+    const defaultCaps=raw=>Object.fromEntries(['gemini-helium','gemini-4-hydrogen'].map(model=>
+      [model,providers.outputCap(model,raw?.[model])]));
+    function apiDefaults(base){
+      const c=base.api||{},provider=providerIDs.includes(c.provider)?c.provider:'openai';
+      const saved=profile(null,provider),model=typeof c.model==='string'?c.model:saved.model||'';
+      const level=c.reasoning||saved.levels?.[model]||'default';
+      return {mode:Object.hasOwn(modes,c.mode)?c.mode:'watch',provider,model,
+        reasoning:providers.reasoning(provider,model).some(([id])=>id===level)?level:'default',
+        geminiCaps:defaultCaps(c.geminiCaps),
+        instructions:typeof c.instructions==='string'&&c.instructions.trim()?c.instructions:directions({})};
     }
-    // Never take a guide draft from the DOM during ordinary settings changes.
+    function roomConfig(base,c,legacy=false){
+      const conf=apiDefaults(base);
+      const overrides=Array.isArray(c.overrides)?roomFields.filter(k=>c.overrides.includes(k)):
+        (c.version||legacy?roomFields.slice():roomFields.filter(k=>Object.hasOwn(c,k)));
+      if(overrides.includes('mode'))conf.mode=!legacy&&Object.hasOwn(modes,c.mode)?c.mode:'watch';
+      if(overrides.includes('provider'))conf.provider=providerIDs.includes(c.provider)?c.provider:'openai';
+      if(overrides.includes('model'))conf.model=c.model||'';
+      if(overrides.includes('reasoning'))conf.reasoning=c.reasoning||'default';
+      if(overrides.includes('geminiCaps'))conf.geminiCaps=defaultCaps(c.geminiCaps);
+      if(overrides.includes('instructions'))conf.instructions=loadInstructions(c,legacy);
+      return {...conf,epoch:c.epoch||'',version:c.version,overrides};
+    }
+    function checkVersion(x,running=false){
+      const room=read(x,'settings',{});
+      ensure(room.version===x.conf.version,'다른 탭에서 이 방의 설정을 변경했습니다. 새로고침 후 다시 시도하세요.');
+      const base=readGlobal(true);
+      if(base.version===x.s.base.version)return;
+      // An appearance or OOC-only save in another tab must not interrupt card writes.
+      if(running&&same(roomConfig(base,room,isLegacy(room)),roomConfig(x.s.base,room,isLegacy(room))))return;
+      fail('다른 탭에서 전체 기본 설정을 변경했습니다. 새로고침 후 다시 시도하세요.');
+    }
     function storeConfig(x,patch){
       checkVersion(x);
-      const conf={...x.conf,...patch,schema:6,version:crypto.randomUUID()};
+      const keys=new Set(x.conf.overrides);
+      for(const k of roomFields)if(Object.hasOwn(patch,k)&&JSON.stringify(patch[k])!==JSON.stringify(x.conf[k]))keys.add(k);
+      // A model ID and reasoning choice are bound to their provider.
+      if(keys.has('provider')||keys.has('model')||keys.has('reasoning'))for(const k of ['provider','model','reasoning'])keys.add(k);
+      const conf={...x.conf,...patch,overrides:[...keys],schema:6,version:crypto.randomUUID()};
       save(x,'settings',conf);
       x.conf=conf;
       x.pending='';x.signal='';
       if(present(x)){
-        showMode(conf.mode);controls(x);soon();
+        showMode(conf.mode);controls(x);scopeStatus();soon();
       }
     }
     function ready(x){
@@ -3691,6 +3899,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         try{const result=fn(x);result?.catch?.(bad);}catch(e){bad(e);}
       };
     }
+    const isLegacy=c=>!!c.version&&![3,4,5,6].includes(c.schema);
     function enter(s){
       if(ctx){cancelSave(ctx);clearTimeout(ctx.feedbackTimer);ctx.job?.ctrl.abort();ctx.meter?.abort();ctx.rangeCtrl?.abort();}
       $('aiSaved').textContent='';$('aiSavedToast').textContent='';
@@ -3700,16 +3909,13 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       if(!s.room)return;
       const x=ctx={s,job:null,draft:null,time:0,seen:'',pending:'',signal:'',counterId:'',meter:null};
       const c=read(x,'settings',{}),state=read(x,'state',{});
-      const legacy=!!c.version&&![3,4,5,6].includes(c.schema);
+      const legacy=isLegacy(c);
       const priorRules=legacy?c.rules:read(x,'priorRules');
       if(legacy&&c.rules&&!read(x,'priorRules')){try{save(x,'priorRules',c.rules);}catch{}}
       $('aiLegacy').hidden=!Array.isArray(priorRules);
       $('aiLegacyText').textContent=Array.isArray(priorRules)?priorRules.join('\n\n'):'';
       $('aiContext').textContent='';
-      x.conf={mode:!legacy&&Object.hasOwn(modes,c.mode)?c.mode:'watch',model:c.model||'',epoch:c.epoch||'',
-        provider:providerIDs.includes(c.provider)?c.provider:'openai',reasoning:c.reasoning||'default',version:c.version,
-        geminiCaps:Object.fromEntries(['gemini-helium','gemini-4-hydrogen'].map(model=>[model,providers.outputCap(model,c.geminiCaps?.[model])])),
-        instructions:loadInstructions(c,legacy)};
+      x.conf=roomConfig(s.base,c,legacy);
       x.backup=state.backup;
       $('aiEpoch').value=x.conf.epoch;
       $('aiInstructions').value=x.conf.instructions;
@@ -3717,11 +3923,6 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       $('aiGuideDirty').textContent='';
       updateGuide();
       showMode(x.conf.mode);showProfile(x,x.conf.provider,true);
-      // Capture the visible profile when the first thing saved in this room is the guide.
-      if(!x.conf.version){
-        x.conf.model=clean($('aiModel').value);
-        x.conf.reasoning=$('aiReason').value||'default';
-      }
       $('aiCount').textContent=state.checkpoint?'교체 이후 턴 확인 중':'진행 턴 확인 중';
       $('aiRange').textContent='';
       controls(x);
@@ -3812,7 +4013,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const text=fullInstructions($('aiInstructions').value);
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/plain;charset=utf-8'}));
-      a.download='Crack-RE-Member-Instructions-2.2.1.txt';
+      a.download='Crack-RE-Member-Instructions-2.3.0.txt';
       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);
     });
     $('aiClear').onclick=action(x=>{
@@ -3851,8 +4052,8 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       checkRoom(x,j.ctrl.signal);
       ensure(x.job===j&&j.group&&groupId()===j.group&&belongs(x,j.group),sameTurnMsg);
       if(j.action==='auto'){
-        const c=read(x,'settings',{});
-        ensure(c.version===x.conf.version&&profile(x,c.provider).version===j.version,'다른 탭에서 설정이 변경되었습니다. 새로고침하세요.');
+        checkVersion(x,true);
+        ensure(profile(x,x.conf.provider).version===j.version,'다른 탭에서 설정이 변경되었습니다. 새로고침하세요.');
       }
       ensure(!busy(x.s)&&!x.s.recover,pendingMsg);
       ensure(!openEditor(),'크랙에서 직접 편집 중입니다. 원본 보호를 위해 중지했습니다.');
@@ -4499,7 +4700,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         if(j.group&&id&&id!==j.group){j.reason=sameTurnMsg;j.ctrl.abort();}
         return;
       }
-      if(document.hidden||x.rangeTask||x.rangeDirty||x.rangeError||root.activeElement===$('aiTurnCount'))return;
+      if($('globalDialog').open||document.hidden||x.rangeTask||x.rangeDirty||x.rangeError||root.activeElement===$('aiTurnCount'))return;
       if(!belongs(x,id)){
         if(messageIdOK(id)&&!x.warned){
           x.warned=true;report(x,'이전 채팅방 화면 감지','새 채팅방이 열리기를 기다립니다. 계속 표시되면 새로고침하세요.',true);
@@ -4686,7 +4887,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     function askBeforeSend(e){
       const j=ctx?.job;
       if(!j||!present(j.x))return;
-      if(e.type==='keydown'&&e.key==='Escape'&&!$('aiGuide').open){j.ctrl.abort();return;}
+      if(e.type==='keydown'&&e.key==='Escape'&&!$('aiGuide').open&&!$('globalDialog').open){j.ctrl.abort();return;}
       if(!j.warn||j.allowedSend||!sendsMessage(e))return;
       const stop=()=>{e.preventDefault();e.stopImmediatePropagation();};
       if(e.repeat||Date.now()<j.holdUntil){stop();return;}
@@ -4697,7 +4898,306 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     }
     for(const event of ['keydown','click','submit'])window.addEventListener(event,askBeforeSend,true);
     window.addEventListener('beforeunload',e=>{if(ctx?.job?.writing){e.preventDefault();e.returnValue='';}});
-    return {enter,soon,scan,counter,flush,closeGuide};
+    function overrideNames(x){
+      const path=x.s.room.path,keys=readPref('settings:'+path)||{};
+      const names=[];
+      if(typeof readPref('auto:'+path)==='boolean')names.push('자동 주입');
+      for(const [i,k] of numberNames.entries())if(Object.hasOwn(keys,k))names.push(['선택 개수','최근 대화','분량 상한'][i]);
+      if(readPref('rule:'+path))names.push('주입 지침');
+      return names.concat(x.conf.overrides.map(k=>roomLabels[k]));
+    }
+    function scopeStatus(){
+      const x=ctx;
+      if(!present(x))return;
+      const names=overrideNames(x),has=names.length>0;
+      $('scopeInfo').hidden=has;
+      $('followGlobal').hidden=!has;
+      $('followGlobal').title=has?'이 방에서 따로 설정한 항목 · '+names.join(', '):'';
+      $('followGlobal').disabled=!!x.job||busy(x.s);
+      $('globalOpen').disabled=!!x.job||busy(x.s);
+    }
+    const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+    const formatOf=s=>({oocPrefix:s.oocPrefix,oocSuffix:s.oocSuffix,flattenMemories:s.flattenMemories,
+      includeTitle:s.includeTitle,pageSize:s.pageSize});
+    function applyPreferences(base,reset=false){
+      const s=state,x=ctx;
+      if(!present(x)){s.base=base;return;}
+      const edited=draftRule();
+      const keepRule=edited.custom!==s.custom||edited.personal!==s.personal;
+      const keepForm=!same(formatOf(s),formatOf(readForm()));
+      const keepGuide=$('aiInstructions').value!==x.conf.instructions||clean($('aiEpoch').value)!==x.conf.epoch;
+      const room=read(x,'settings',{});
+      const updated=roomConfig(base,room,isLegacy(room));
+      const prefs=formatSettings();
+      if(prefs.pageSize!==s.pageSize)s.page=1;
+      Object.assign(s,prefs,injectionPrefs(s.room,base),{base,context:null,preview:null,autoRetryAt:0,waitSince:0});
+      if(!s.armed)disconnect(s);
+      for(const key of numberNames)$(key).value=s[key];
+      if(!keepRule||reset)fillRule(s);
+      if(!keepForm)fillForm(s);
+      x.conf=updated;x.pending='';x.signal='';
+      if(!keepGuide||reset){
+        $('aiInstructions').value=updated.instructions;$('aiEpoch').value=updated.epoch;
+      }
+      guideChanged();
+      showMode(updated.mode);showProfile(x,updated.provider,true);
+      settingsMessage(x,ready(x),!!ready(x));
+      controls(x);renderList();draw();attemptResume(s);queuePreview(true);soon();
+    }
+    function followDefaults(){
+      const x=ctx;
+      if(!present(x)||x.job||busy(x.s))return;
+      try{
+        flush();checkVersion(x);
+        const s=x.s,d=apiDefaults(s.base);
+        const note='이 방에서 따로 설정한 '+overrideNames(x).join(', ')+' 항목을 지우고 전체 기본값을 따를까요?'+
+          '\n\n자동 주입 '+(injectionDefaults(s.base).armed?'켜짐':'꺼짐')+' · API 요약 '+modes[d.mode]+
+          (d.mode==='watch'?'':'\n현재 알림부터 대화와 기억이 외부 API로 전송되고 비용이 발생할 수 있습니다.'+(d.mode==='apply'?' 검증을 통과하면 기억을 자동 교체합니다.':''))+
+          '\n\n저장 전 주입·요약 설정은 버립니다. 저장한 작품 시점, 진행 턴, 초안과 백업은 유지됩니다.';
+        if(!confirm(note))return;
+        checkVersion(x);
+        const local=[activeKey(s.room),prefKey('settings:'+s.room.path),prefKey('rule:'+s.room.path)].map(k=>[k,null]);
+        const managed=x.conf.overrides.length?[[keyOf(x,'settings'),{
+          ...d,schema:6,epoch:x.conf.epoch,overrides:[],version:crypto.randomUUID()
+        }]]:[];
+        writePreferences(local,managed);
+        cancelSave(x);x.editing=false;x.invalid=false;
+        applyPreferences(s.base,true);
+        toast('이 방에 전체 기본값을 적용했습니다.');
+      }catch(e){toast(errorText(e),true);}
+    }
+    // A different tab may save new defaults while this tab is open. Do not overwrite
+    // in-progress typing or apply a new configuration in the middle of a reply.
+    function syncDefaults(){
+      const x=ctx;
+      if(!present(x)||x.job||busy(x.s)||x.editing||x.invalid||$('globalDialog').open||$('aiGuide').open)return;
+      const a=root.activeElement;
+      if(a?.matches('input,textarea,select'))return;
+      let base;
+      try{base=readGlobal(true);}catch{return;}
+      const roomChanged=read(x,'settings',{}).version!==x.conf.version;
+      if(!roomChanged&&base.version===x.s.base.version&&!x.refreshPrefs)return;
+      x.refreshPrefs=false;
+      applyPreferences(base);
+    }
+    const globalDialog=$('globalDialog');
+    let edit=null;
+    function globalTab(name){
+      for(const el of items('[data-global-tab]'))el.setAttribute('aria-pressed',String(el.dataset.globalTab===name));
+      for(const el of items('[data-global-pane]'))el.hidden=el.dataset.globalPane!==name;
+      $('gScroll').scrollTop=0;
+    }
+    function globalFormat(){
+      return {oocPrefix:normalizeSettingText($('gPrefix').value),oocSuffix:normalizeSettingText($('gSuffix').value),
+        flattenMemories:$('gFlatten').checked,includeTitle:$('gTitle').checked,pageSize:Number($('gPageSize').value)};
+    }
+    function globalLabels(){
+      const m=$('gMode').value;
+      $('gModeInfo').textContent=descriptions[m]+(m==='watch'?'':' 대화와 기억을 외부 API로 전송합니다. 사용료가 발생할 수 있습니다.');
+      $('gRuleCount').textContent=fmt($('gRule').value.length)+' / 6,000자 · 지침과 앞뒤 문구도 분량에 포함됩니다.';
+      $('gGuideCount').textContent=fmt($('gInstructions').value.length)+'자 · 작품 속 기준 시점은 방마다 따로 설정합니다.';
+      $('gExample').textContent=formatSelectedMemories([{title:'등대에서 한 약속',summary:'폭우가 그치면\n북쪽 등대에서 다시 만나기로 했다.'}],globalFormat());
+    }
+    function globalReason(level){
+      const p=edit.provider,m=clean($('gModel').value);
+      const opts=providers.reasoning(p,m);
+      select($('gReason'),opts,level||profile(null,p).levels?.[m]||'default');
+      $('gReason').disabled=opts.length===1;
+      $('gCapRow').hidden=p!=='gemini'||!providers.adjustable(m);
+      $('gCap').value=String(providers.outputCap(m,edit.caps[m]));
+    }
+    function globalCatalog(ids,m,level){
+      select($('gCatalog'),[['','직접 입력'],...ids.map(id=>[id,id])],m);
+      $('gModel').value=m;
+      $('gModel').hidden=!!$('gCatalog').value;
+      $('gModelGrid').classList.toggle('listed',$('gModel').hidden);
+      globalReason(level);
+    }
+    function globalProfile(p,model,level){
+      stopCatalog();
+      const info=profile(null,p);
+      edit.provider=p;edit.keyVersion=info.version;edit.catalog=null;
+      $('gProvider').value=p;$('gKey').value='';
+      $('gKey').placeholder=info.key?'등록된 키 사용 · 변경하려면 입력':'제공사 API 키 입력';
+      $('gModelStatus').textContent='';
+      globalCatalog(info.ids||[],model??info.model??'',level);
+    }
+    function globalConnection(){
+      const p=edit.provider,key=clean($('gKey').value),info=profile(null,p);
+      ensure(edit.keyVersion===info.version,'다른 탭에서 API 키가 변경됐습니다. 전체 설정을 다시 여세요.');
+      ensure(!key||/^[!-~]{6,1024}$/.test(key),'API 키에 공백이나 잘못된 문자가 있습니다.');
+      return {p,info,key:key||info.key||''};
+    }
+    function stopCatalog(){
+      if(edit){edit.request?.abort();edit.request=null;}
+      $('gFetch').disabled=false;$('globalSave').disabled=false;
+    }
+    async function fetchCatalog(){
+      const d=edit;
+      if(!d||d.request)return;
+      const ctrl=d.request=new AbortController();
+      $('gFetch').disabled=true;$('globalSave').disabled=true;
+      const label=$('gModelStatus');
+      try{
+        const {p,key}=globalConnection();
+        ensure(key,'먼저 이 제공사의 API 키를 입력하세요.');
+        label.textContent='모델 목록을 불러오는 중입니다.';
+        const ids=await providers.models({provider:p,key,signal:ctrl.signal});
+        if(edit!==d||d.request!==ctrl)return;
+        d.catalog={ids,when:Date.now()};
+        globalCatalog(ids,clean($('gModel').value),$('gReason').value);
+        label.textContent=ids.length+'개 · 모델을 선택하거나 ID를 직접 입력하세요.';
+      }catch(e){if(edit===d&&d.request===ctrl)label.textContent=errorText(e);}
+      finally{if(edit===d&&d.request===ctrl)stopCatalog();}
+    }
+    function populateDefaults(o,a){
+      edit.injection=o;edit.api=a;edit.caps={...a.geminiCaps};
+      $('gArmed').checked=o.armed;
+      for(const [idx,key] of numberNames.entries())$(['gLimit','gRecent','gBudget'][idx]).value=o[key];
+      $('gRule').value=o.custom?o.personal:RULE;
+      $('gMode').value=a.mode;
+      globalProfile(a.provider,a.model,a.reasoning);
+      $('gInstructions').value=a.instructions;
+      $('gInstructions').scrollTop=0;
+      globalLabels();
+    }
+    function openDefaults(){
+      if(globalDialog.open||$('aiGuide').open)return;
+      if(ctx?.job||busy(state)){toast('진행 중인 작업이 끝난 뒤 다시 열어 주세요.',true);return;}
+      flush();
+      if(ctx?.invalid){toast('이 방의 API 연결 입력값을 먼저 확인하세요.',true);return;}
+      dismissHelp();
+      let base;
+      try{base=readGlobal(true);}catch(e){toast(errorText(e),true);return;}
+      const prefs=formatSettings();
+      const startLook=readPref('look');
+      edit={base,prefs,look:JSON.stringify(look),startLook,focus:root.activeElement||document.activeElement};
+      if(present(ctx))ctx.pending='';
+      $('gError').textContent='';
+      $('globalImport').hidden=!present(ctx);
+      $('gPrefix').value=prefs.oocPrefix;$('gSuffix').value=prefs.oocSuffix;
+      $('gTitle').checked=prefs.includeTitle;$('gFlatten').checked=prefs.flattenMemories;
+      $('gPageSize').value=prefs.pageSize;
+      populateDefaults(injectionDefaults(base),apiDefaults(base));
+      $('gStyle').append($('style'));$('style').hidden=false;
+      globalDialog.style.colorScheme=panel.style.colorScheme;
+      globalTab('auto');
+      if(globalDialog.showModal)globalDialog.showModal();else globalDialog.setAttribute('open','');
+      $('globalClose').focus({preventScroll:true});
+    }
+    function closeDefaults(saved=false,focus=true){
+      if(!edit)return;
+      stopCatalog();
+      const d=edit;edit=null;
+      $('gKey').value='';
+      if(globalDialog.close)globalDialog.close();else globalDialog.removeAttribute('open');
+      $('scroll').append($('style'));$('style').hidden=state.tab!=='style';
+      const storedLook=readPref('look');
+      if(!same(storedLook,d.startLook))loadAppearance(storedLook);
+      else if(!saved&&JSON.stringify(look)!==d.look)loadAppearance(JSON.parse(d.look));
+      if(focus&&d.focus?.isConnected)d.focus.focus?.({preventScroll:true});
+      soon();
+    }
+    function readDefaultForm(){
+      function requireField(test,tab,id,msg){
+        if(test)return;
+        globalTab(tab);$(id).focus();fail(msg);
+      }
+      const prefs=globalFormat(),old=edit.injection;
+      const nums=[['gLimit','선택 개수는 1 이상의 정수로 입력하세요.'],['gRecent','최근 대화는 0~20개로 설정하세요.'],['gBudget','분량 상한은 300~8,000자로 설정하세요.']];
+      for(const [id,msg] of nums)requireField($(id).validity.valid,'auto',id,msg);
+      const custom=$('gRule').value!==RULE;
+      const injection={armed:$('gArmed').checked,limit:+$('gLimit').value,recent:+$('gRecent').value,budget:+$('gBudget').value,
+        custom,personal:custom?$('gRule').value:!old.custom?old.personal:RULE};
+      requireField(prefs.oocPrefix.trim(),'format','gPrefix','앞 문구는 비워 둘 수 없습니다.');
+      requireField(!hasNote(prefs.oocPrefix)&&!hasNote(prefs.oocSuffix),'format','gPrefix','앞뒤 문구에서 임시 주입 구분 기호를 지워 주세요.');
+      const issue=ruleProblem({...injection,...prefs});
+      requireField(!issue,'auto','gRule',issue);
+      const {p,key,info}=globalConnection();
+      const api={mode:$('gMode').value,provider:p,model:clean($('gModel').value),reasoning:$('gReason').value,
+        geminiCaps:defaultCaps(edit.caps),instructions:$('gInstructions').value};
+      requireField(!api.model||validModel(api.model)&&(!key||!api.model.includes(key)),'api','gModel','모델 ID를 확인하세요.');
+      requireField(api.instructions.trim(),'api','gInstructions','요약 지침을 입력하거나 기본 지침을 불러오세요.');
+      const changedKey=!!key&&key!==info.key;
+      const managed=[];
+      if(changedKey||edit.catalog){
+        const next={...info,...(changedKey?{key,version:crypto.randomUUID(),ids:[],when:0}:{}),...edit.catalog};
+        managed.push([keyOf(null,'provider.'+p),next]);
+      }
+      return {injection,api,prefs,managed,changedKey};
+    }
+    function saveDefaults(){
+      if(!edit||edit.request)return;
+      try{
+        ensure(!ctx?.job&&!busy(state),'진행 중인 작업이 끝난 뒤 다시 저장하세요.');
+        const {injection,api,prefs,managed,changedKey}=readDefaultForm();
+        const old=apiDefaults(edit.base);
+        const warnings=[];
+        if(injection.armed&&!edit.base.injection?.armed)warnings.push('전체 기본값을 따르는 방에서 전송 시 직전 답변에 장기기억을 임시로 붙였다가 복원합니다.');
+        if(api.mode!=='watch'&&(!same(api,old)||changedKey))warnings.push('전체 기본값을 따르는 방의 실행 방식을 ‘'+modes[api.mode]+'’로 설정합니다. 현재 알림부터 대화와 기억이 외부 API에 전송되고 비용이 발생할 수 있습니다.'+(api.mode==='apply'?' 검증을 통과한 결과로 크랙 기억을 자동 교체합니다.':''));
+        if(changedKey)warnings.push('이 제공사를 사용하는 모든 방에 API 키를 적용합니다. 대기 중인 자동 요약이 실행될 수 있습니다.');
+        if(warnings.length&&!confirm(warnings.join('\n\n')+'\n\n저장할까요?'))return;
+        const conflict='다른 탭에서 설정이 바뀌었습니다. 창을 닫고 다시 열어 주세요.';
+        ensure(readGlobal(true).version===edit.base.version&&same(edit.prefs,formatSettings()),conflict);
+        if(present(ctx))ensure(read(ctx,'settings',{}).version===ctx.conf.version,conflict);
+        const local=[];
+        if(!same(prefs,edit.prefs))local.push(...formatPairs(prefs));
+        if(JSON.stringify(look)!==edit.look){
+          ensure(same(readPref('look'),edit.startLook),conflict);
+          local.push([prefKey('look'),JSON.stringify(look)]);
+        }
+        // Let the bundled instructions follow future upgrades unless explicitly edited.
+        if(api.instructions===directions({}))delete api.instructions;
+        const base={version:crypto.randomUUID(),injection,api};
+        managed.push([GLOBAL_KEY,base]);
+        writePreferences(local,managed);
+        closeDefaults(true);
+        applyPreferences(base);
+        toast(present(ctx)&&overrideNames(ctx).length?'전체 기본값을 저장했습니다. 이 방의 개별 설정은 유지됩니다.':'전체 기본 설정을 저장했습니다.');
+      }catch(e){$('gError').textContent=errorText(e);}
+    }
+    $('globalOpen').onclick=openDefaults;
+    $('followGlobal').onclick=followDefaults;
+    $('globalSave').onclick=saveDefaults;
+    $('globalCancel').onclick=$('globalClose').onclick=()=>closeDefaults();
+    globalDialog.addEventListener('cancel',e=>{e.preventDefault();closeDefaults();});
+    for(const b of items('[data-global-tab]'))b.onclick=()=>globalTab(b.dataset.globalTab);
+    $('globalImport').onclick=()=>{
+      if(!present(ctx)||!edit)return;
+      if(!confirm('이 방에 저장한 자동 주입과 API 요약 설정을 편집창에 불러올까요?\n작성 중인 두 탭의 내용은 바뀝니다. 기본값 저장을 눌러야 다른 방에 적용됩니다.'))return;
+      const s=ctx.s;
+      populateDefaults({armed:s.armed,limit:s.limit,recent:s.recent,budget:s.budget,custom:s.custom,personal:s.personal},ctx.conf);
+      $('gError').textContent='';globalTab('auto');
+    };
+    $('gProvider').onchange=()=>{
+      const p=$('gProvider').value;
+      if($('gKey').value&&!confirm('입력 중인 키를 버리고 제공사를 바꿀까요?')){$('gProvider').value=edit.provider;return;}
+      const a=edit.api;
+      globalProfile(p,p===a.provider?a.model:undefined,p===a.provider?a.reasoning:undefined);
+    };
+    $('gCatalog').onchange=()=>{
+      const m=$('gCatalog').value;
+      $('gModel').hidden=!!m;$('gModel').value=m;
+      $('gModelGrid').classList.toggle('listed',!!m);
+      globalReason();
+      if(!m)$('gModel').focus();
+    };
+    $('gModel').oninput=()=>globalReason();
+    $('gCap').onchange=()=>{const m=clean($('gModel').value);if(providers.adjustable(m))edit.caps[m]=+$('gCap').value;};
+    $('gFetch').onclick=fetchCatalog;
+    $('gKey').oninput=()=>{stopCatalog();edit.catalog=null;$('gModelStatus').textContent='';};
+    $('gRuleReset').onclick=()=>{$('gRule').value=RULE;globalLabels();};
+    $('gGuideReset').onclick=()=>{$('gInstructions').value=directions({});$('gInstructions').scrollTop=0;globalLabels();};
+    globalDialog.addEventListener('input',()=>{$('gError').textContent='';globalLabels();});
+    window.addEventListener('storage',e=>{
+      const x=ctx;
+      if(!globalDialog.open&&(e.key===null||e.key===prefKey('look')))loadAppearance(readPref('look'));
+      if(!present(x))return;
+      const path=x.s.room.path;
+      if(e.key===null||[activeKey(x.s.room),prefKey('settings:'+path),prefKey('rule:'+path)].includes(e.key)||
+         formatPairs(x.s).some(([key])=>key===e.key))x.refreshPrefs=true;
+    });
+    return {enter,soon,scan,counter,flush,closeGuide,openDefaults,closeDefaults,scopeStatus,syncDefaults};
   })();
   loadAppearance(readPref('look'));
   document.body.append(host);
@@ -4705,6 +5205,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
   observer.observe(document.body,{subtree:true,childList:true});
   setInterval(()=>{
     syncRoom();
+    memoryLab.syncDefaults();
     memoryLab.scan();
     if (state.room && (!button.isConnected||!visible(button))) scheduleMount();
   },1100);
