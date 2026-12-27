@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Crack RE-Member
 // @namespace    https://github.com/hawguking/Crack-Longterm-OOC-Inserter
-// @version      2.3.0
+// @version      2.3.1
 // @description  장기기억 주입과 API 요약의 전체 기본값 및 채팅방별 설정을 지원합니다. 단기 기억·관계도·목표를 검토하고 교체할 수 있습니다.
 // @author       Hawguking
 // @homepageURL  https://github.com/hawguking/Crack-Longterm-OOC-Inserter
@@ -1492,7 +1492,7 @@
 
   const host=document.createElement('div');
   host.id=PANEL_ID;
-  host.dataset.oocVersion='2.3.0';
+  host.dataset.oocVersion='2.3.1';
   const root=host.attachShadow({mode:'closed'});
   const $=id=>root.getElementById(id);
   const items=sel=>Array.from(root.querySelectorAll(sel));
@@ -2117,7 +2117,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         </select></div>
        <small id="aiSaved" role="status" aria-live="polite"></small>
       </fieldset>
-      <div class="spread labSection" id="aiSummaryHead"><span class="rmLabel"><h3>API 요약</h3><button type="button" class="rmInfo" id="aiScopeInfo" aria-label="API 요약 전송 범위 도움말" aria-describedby="aiScopeDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><span class="labPill">v2.3.0</span></div>
+      <div class="spread labSection" id="aiSummaryHead"><span class="rmLabel"><h3>API 요약</h3><button type="button" class="rmInfo" id="aiScopeInfo" aria-label="API 요약 전송 범위 도움말" aria-describedby="aiScopeDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><span class="labPill">v2.3.1</span></div>
       <div class="labBox" aria-live="polite"><div class="spread"><strong id="aiStatus">알림 대기 중</strong><small id="aiModeText"></small></div><small id="aiReport"></small></div>
       <details id="aiDiag" hidden>
        <summary>마지막 Gemini 오류</summary>
@@ -2160,7 +2160,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
        <textarea id="aiInstructions" aria-label="API 요약 지침 전문" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="soft"></textarea>
        <details id="aiLegacy" hidden><summary>이전 판 지침 보기</summary><pre id="aiLegacyText"></pre></details>
        <div class="rmGuideFoot">
-        <div class="rmEpoch"><span class="rmLabel"><label for="aiEpoch">작품 속 기준 시점</label><button type="button" class="rmInfo" id="aiEpochInfo" aria-label="작품 속 기준 시점 도움말" aria-describedby="aiEpochDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><input id="aiEpoch" type="text" placeholder="예) 0925.06.12 새벽"></div>
+        <div class="rmEpoch"><span class="rmLabel"><label for="aiEpoch">작품 속 기준 시점</label><button type="button" class="rmInfo" id="aiEpochInfo" aria-label="작품 속 기준 시점 도움말" aria-describedby="aiEpochDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><input id="aiEpoch" type="text" placeholder="925년 또는 1일차=6월 12일"></div>
         <div class="row rmRuleSave"><small id="aiRuleStatus" role="status" aria-live="polite"></small><button type="button" id="aiSaveRules" class="primary wide">지침 저장</button><button type="button" class="rmInfo" id="aiSaveRulesInfo" aria-label="지침 저장 도움말" aria-describedby="aiSaveRulesDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></div>
        </div>
       </dialog>
@@ -2206,7 +2206,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       <div id="formFoot" class="row" hidden><button id="cancel">취소</button><button id="save" class="primary">형식 저장</button></div>
       <small id="busyHint" hidden></small>
     </footer>
-  <div id="rmBubble" role="tooltip" hidden aria-hidden="true"></div></aside><div hidden><span id="aiGeminiCapDesc" hidden>추론과 최종 답변이 함께 쓰는 토큰 한도입니다. 이 방의 모델별로 저장됩니다. 한도를 높이면 사용량과 비용이 늘 수 있습니다.</span><span id="aiScopeDesc" hidden>단기 기억은 대상 로그와 지침으로 작성합니다. 관계도와 목표에는 기존 관계도, 지난 단기 기억과 최근 장기 기억 최대 10개가 함께 전달됩니다. 이번 단기 기억 원문과 기존 목표는 보내지 않습니다.</span><span id="aiCountDesc" hidden>최근 5턴을 뺀 실제 요약 분량입니다. 숫자를 바꾸고 Enter를 누르거나 칸을 벗어나면 적용되며 새 턴마다 늘어납니다. 처음부터 선택하면 시작 상황(0턴)도 포함합니다. 카운트 초기화 또는 0 입력 시 지금까지의 대화를 건너뛰고 다음 턴부터 셉니다. 대화와 기억은 삭제하지 않습니다.</span><span id="aiExplain" hidden></span><span id="aiCostDesc" hidden>기본 1회로 요약하고, 교정할 카드가 있으면 모아 한 번 더 요청합니다. 연결 테스트는 가상 예시만 보냅니다. 외부 요청과 연결 테스트 모두 비용이 발생할 수 있습니다.</span><span id="aiReasonNote" hidden></span><span id="aiKeyNote" hidden>키와 선택한 모델은 제공사별로 Tampermonkey에 저장되며 다른 방에서도 쓸 수 있습니다.</span><span id="aiModelNote" hidden></span><span id="aiEpochDesc" hidden>로그에서 날짜를 알 수 없을 때만 사용합니다. 선택 사항입니다.</span><span id="aiExportRulesDesc" hidden>저장 전 수정 사항을 포함한 지침 전문을 TXT 파일로 내려받습니다. 대화 로그와 API 키는 포함하지 않습니다. 이 방에 적용하려면 지침 저장을 누르세요.</span><span id="aiSaveRulesDesc" hidden>편집한 지침과 작품 속 기준 시점을 이 방에 저장합니다. 다음 요약부터 적용됩니다. 닫아도 같은 방에서는 작성 중인 내용이 유지됩니다. 새로고침하거나 다른 방으로 이동하면 저장 전 수정 사항은 사라집니다.</span><span id="aiBackupDesc" hidden>교체 전 원본 한 회분을 이 방에 보관합니다. 다음 메시지를 보내기 전에만 원복할 수 있습니다.</span><span id="autoSelectDesc" hidden>이번 입력을 우선합니다. 관련 기억이 없거나 OOC를 직접 넣으면 자동 주입을 건너뜁니다. 일반 메시지를 전송할 때만 작동하며, 선별 설정은 이 브라우저에 방별로 저장됩니다.</span><span id="limitDesc" hidden>최대 개수를 직접 입력할 수 있습니다.</span><span id="recentDesc" hidden>0~20개 · 0이면 이번 입력만 사용</span><span id="budgetDesc" hidden>300~8,000자 · 지침 포함</span><span id="ruleDesc" hidden>이 방에서 자동으로 넣는 기억 앞에만 붙습니다. 기본 지침을 선택해도 내 지침은 남습니다. 변경 사항은 저장 후 적용됩니다.</span><span id="restoreDesc" hidden>선별한 기억을 오래된 순으로 직전 AI 답변에 임시로 붙입니다. 남은 공간에 맞는 온전한 기억만 사용하고 새 답변이 오면 원문을 복원합니다. 전송 중에는 복구용 원문을 기기에 보관하며 다른 탭에 임시 문구가 보이거나 수정 표시가 남을 수 있습니다.</span><span id="previewDesc" hidden>비워 두면 채팅 입력창의 내용을 사용합니다. 시험 입력은 전송되지 않습니다. 실제 전송량은 남은 공간에 따라 달라질 수 있습니다.</span><span id="manualDesc" hidden>전체 선택은 모든 페이지에 적용됩니다. 검색 중에는 검색 결과만 추가로 선택합니다. 선택 해제는 검색 밖의 선택도 지웁니다. 선택한 기억은 오래된 순으로 입력창에 붙습니다. 미리보기에서 삽입 내용을 확인할 수 있습니다.</span><span id="formatDesc" hidden>수동 삽입과 자동 주입에 함께 적용됩니다. 앞뒤 공백과 줄바꿈은 그대로 유지됩니다.</span><span id="flattenDesc" hidden>제목과 본문을 한 줄로 이어 붙입니다.</span><span id="themeDesc" hidden>꾸미기 설정은 이 브라우저에 자동 저장됩니다. 크랙 채팅 화면의 스타일은 그대로 유지됩니다.</span><span id="sideDesc" hidden>넓은 화면에서는 왼쪽 또는 오른쪽에 표시합니다. 좁은 화면에서는 아래쪽에 표시합니다.</span></div>
+  <div id="rmBubble" role="tooltip" hidden aria-hidden="true"></div></aside><div hidden><span id="aiGeminiCapDesc" hidden>추론과 최종 답변이 함께 쓰는 토큰 한도입니다. 이 방의 모델별로 저장됩니다. 한도를 높이면 사용량과 비용이 늘 수 있습니다.</span><span id="aiScopeDesc" hidden>단기 기억은 대상 로그와 지침으로 작성합니다. 관계도와 목표에는 기존 관계도, 지난 단기 기억과 최근 장기 기억 최대 10개가 함께 전달됩니다. 이번 단기 기억 원문과 기존 목표는 보내지 않습니다.</span><span id="aiCountDesc" hidden>최근 5턴을 뺀 실제 요약 분량입니다. 숫자를 바꾸고 Enter를 누르거나 칸을 벗어나면 적용되며 새 턴마다 늘어납니다. 처음부터 선택하면 시작 상황(0턴)도 포함합니다. 카운트 초기화 또는 0 입력 시 지금까지의 대화를 건너뛰고 다음 턴부터 셉니다. 대화와 기억은 삭제하지 않습니다.</span><span id="aiExplain" hidden></span><span id="aiCostDesc" hidden>기본 1회로 요약하고, 교정할 카드가 있으면 모아 한 번 더 요청합니다. 연결 테스트는 가상 예시만 보냅니다. 외부 요청과 연결 테스트 모두 비용이 발생할 수 있습니다.</span><span id="aiReasonNote" hidden></span><span id="aiKeyNote" hidden>키와 선택한 모델은 제공사별로 Tampermonkey에 저장되며 다른 방에서도 쓸 수 있습니다.</span><span id="aiModelNote" hidden></span><span id="aiEpochDesc" hidden>자유롭게 입력하세요. ‘925년’은 빠진 연도만 보충합니다. ‘1일차=6월 12일’이면 2일차는 6월 13일입니다. 실제 장면의 날짜를 우선하며, 비워 둘 수도 있습니다.</span><span id="aiExportRulesDesc" hidden>저장 전 수정 사항을 포함한 지침 전문을 TXT 파일로 내려받습니다. 대화 로그와 API 키는 포함하지 않습니다. 이 방에 적용하려면 지침 저장을 누르세요.</span><span id="aiSaveRulesDesc" hidden>편집한 지침과 작품 속 기준 시점을 이 방에 저장합니다. 다음 요약부터 적용됩니다. 닫아도 같은 방에서는 작성 중인 내용이 유지됩니다. 새로고침하거나 다른 방으로 이동하면 저장 전 수정 사항은 사라집니다.</span><span id="aiBackupDesc" hidden>교체 전 원본 한 회분을 이 방에 보관합니다. 다음 메시지를 보내기 전에만 원복할 수 있습니다.</span><span id="autoSelectDesc" hidden>이번 입력을 우선합니다. 관련 기억이 없거나 OOC를 직접 넣으면 자동 주입을 건너뜁니다. 일반 메시지를 전송할 때만 작동하며, 선별 설정은 이 브라우저에 방별로 저장됩니다.</span><span id="limitDesc" hidden>최대 개수를 직접 입력할 수 있습니다.</span><span id="recentDesc" hidden>0~20개 · 0이면 이번 입력만 사용</span><span id="budgetDesc" hidden>300~8,000자 · 지침 포함</span><span id="ruleDesc" hidden>이 방에서 자동으로 넣는 기억 앞에만 붙습니다. 기본 지침을 선택해도 내 지침은 남습니다. 변경 사항은 저장 후 적용됩니다.</span><span id="restoreDesc" hidden>선별한 기억을 오래된 순으로 직전 AI 답변에 임시로 붙입니다. 남은 공간에 맞는 온전한 기억만 사용하고 새 답변이 오면 원문을 복원합니다. 전송 중에는 복구용 원문을 기기에 보관하며 다른 탭에 임시 문구가 보이거나 수정 표시가 남을 수 있습니다.</span><span id="previewDesc" hidden>비워 두면 채팅 입력창의 내용을 사용합니다. 시험 입력은 전송되지 않습니다. 실제 전송량은 남은 공간에 따라 달라질 수 있습니다.</span><span id="manualDesc" hidden>전체 선택은 모든 페이지에 적용됩니다. 검색 중에는 검색 결과만 추가로 선택합니다. 선택 해제는 검색 밖의 선택도 지웁니다. 선택한 기억은 오래된 순으로 입력창에 붙습니다. 미리보기에서 삽입 내용을 확인할 수 있습니다.</span><span id="formatDesc" hidden>수동 삽입과 자동 주입에 함께 적용됩니다. 앞뒤 공백과 줄바꿈은 그대로 유지됩니다.</span><span id="flattenDesc" hidden>제목과 본문을 한 줄로 이어 붙입니다.</span><span id="themeDesc" hidden>꾸미기 설정은 이 브라우저에 자동 저장됩니다. 크랙 채팅 화면의 스타일은 그대로 유지됩니다.</span><span id="sideDesc" hidden>넓은 화면에서는 왼쪽 또는 오른쪽에 표시합니다. 좁은 화면에서는 아래쪽에 표시합니다.</span></div>
   <dialog id="globalDialog" aria-modal="true" aria-labelledby="globalTitle" aria-describedby="globalHint">
    <div class="gTop">
     <div class="row"><span class="gMark">${icon('settings',22)}</span><h2 id="globalTitle" class="wide">전체 기본 설정</h2>
@@ -2560,7 +2560,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     badge.hidden=!(held||s.recover||on||waiting);
     badge.style.background=held||waiting?'#3389ff':s.recover?'#ef8d02':'#13b674';
     memoryLab.scopeStatus();
-    $('room').textContent='v2.3.0  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
+    $('room').textContent='v2.3.1  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
     $('recovery').hidden=!s.recover;
     $('loading').textContent=s.task&&!held?'장기기억을 읽고 있습니다'+(s.task.progress?' · '+fmt(s.task.progress)+'개':'…'):'';
     $('error').textContent=s.err;
@@ -3079,7 +3079,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     function showDiagnostic(d){
       const count=n=>Number.isSafeInteger(n)?String(n):'미제공';
       const tokens='토큰 · 입력 '+count(d.promptTokens)+' / 추론 '+count(d.thinkingTokens)+' / 답변 '+count(d.outputTokens)+' / 전체 '+count(d.totalTokens);
-      const lines=['RE-Member v2.3.0 · Gemini · '+d.stage+' · '+d.code,
+      const lines=['RE-Member v2.3.1 · Gemini · '+d.stage+' · '+d.code,
         '모델 '+d.model+' · 추론 '+(d.reasoning==='default'?'모델 기본값':d.reasoning),
         'HTTP '+(d.http||'응답 없음')+(d.service?' · '+d.service:'')+' · '+(d.ms==null?'시간 미확인':(d.ms/1000).toFixed(1)+'초'),
         '요청 슬롯 '+d.slots+'개 · 출력 한도 '+count(d.limit)];
@@ -3726,7 +3726,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       return {mode:Object.hasOwn(modes,c.mode)?c.mode:'watch',provider,model,
         reasoning:providers.reasoning(provider,model).some(([id])=>id===level)?level:'default',
         geminiCaps:defaultCaps(c.geminiCaps),
-        instructions:typeof c.instructions==='string'&&c.instructions.trim()?c.instructions:directions({})};
+        instructions:typeof c.instructions==='string'&&c.instructions.trim()?updateDateGuidance(c.instructions):directions({})};
     }
     function roomConfig(base,c,legacy=false){
       const conf=apiDefaults(base);
@@ -3847,7 +3847,6 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       try{
         const epoch=clean($('aiEpoch').value),instructions=$('aiInstructions').value;
         ensure(instructions.trim(),'지침을 입력하거나 기본 지침을 불러오세요.');
-        ensure(!epoch||dateValid(epoch,true),'기준 시점을 0925.06.12 아침처럼 입력하세요.');
         storeConfig(x,{instructions,epoch});
         $('aiEpoch').value=epoch;
         $('aiGuideDirty').textContent='';
@@ -3875,11 +3874,15 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       $('aiCloseGuide').focus({preventScroll:true});
     }
     // Preserve user-written text when consolidating the former six fields.
+    function updateDateGuidance(text){
+      // Only replace the unchanged date paragraph from the previous release.
+      return text.replace("- 본문 첫머리는 작품 속 장면의 `YYYY.MM.DD 시간대`로 시작한다. 시간대는 새벽·아침·오전·점심·오후·저녁·밤 중 하나다. 연도 925는 `0925`로 적는다.\n- 로그에서 시점이 불분명할 때만 사용자가 지정한 `storyTime`을 보조 기준으로 쓴다. 그마저 없으면 `[시점 확인]`으로 검토를 요청한다. 실제 채팅 시각이나 예시 날짜를 대입하지 않는다.","- 각 사건의 시점은 작품 속 로그를 우선한다. `storyTime`은 사용자가 정한 날짜 계산의 기준이다. 모든 사건에 같은 날짜를 반복하지 않는다. 채팅 턴 수나 실제 채팅 시각으로 날짜를 정하지 않는다.\n- 로그에 월·일만 있고 기준 연도가 지정됐다면 그 연도만 보충한다. 연도가 확인되면 `YYYY.MM.DD`로 적고 925년은 `0925`로 적는다. 연도를 모르면 `M월 D일`로 적는다. 시간대는 확인될 때만 덧붙인다.\n- 로그에 일차가 나오면 `storyCalendar.dayDates`에서 그 일차에 대응하는 날짜를 참고한다. 기준일에 (해당 일차 − 기준 일차)일을 더한다. 예를 들어 1일차가 6월 12일이면 2일차는 6월 13일이다. 날짜가 바뀌거나 연도가 넘어가면 반영하고, 회상은 해당 사건의 시점에 맞춘다. 날짜로 환산할 근거가 없으면 ‘2일차’처럼 원래 표기를 유지한다.\n- 상대적인 시간 경과만 있으면 기준점과 연결되는 경우에만 계산한다. 날짜를 알 수 없으면 확인된 시간대만 쓰거나 사건부터 바로 쓴다. 추측한 날짜나 예시 날짜, 확인을 요청하는 표시를 넣지 않는다.");
+    }
     function loadInstructions(c,legacy){
       if(legacy)return directions({});
       if(c.schema===6&&typeof c.instructions==='string'&&c.instructions.trim()){
         const text=c.instructions.replace(/\r\n?/g,'\n');
-        return text===priorFullGuide?directions({}):text;
+        return text===priorFullGuide?directions({}):updateDateGuidance(text);
       }
       const rules=defaults.map((fallback,i)=>{
         const saved=c.rules?.[i];
@@ -4013,7 +4016,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const text=fullInstructions($('aiInstructions').value);
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/plain;charset=utf-8'}));
-      a.download='Crack-RE-Member-Instructions-2.3.0.txt';
+      a.download='Crack-RE-Member-Instructions-2.3.1.txt';
       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);
     });
     $('aiClear').onclick=action(x=>{
@@ -4459,48 +4462,12 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       "- **핵심 NPC 한 명 이상의 이름을 맨 앞에** 둔다. 원문에서 확인한 실명이나 고유 이름을 쓴다. 1대1 RP에서도 상대 이름을 생략하지 않는다.\n- 여러 명이 핵심이면 주도한 순서로 이름들을 먼저 붙인다. 해당 사건을 구별하는 물건·장소·규칙·행동·결과의 핵심어를 이어 쓴다. 다른 칸의 사건이나 단역 이름을 빌려 오지 않는다.\n- PC의 이름·성명·애칭·별칭과 PC·유저·사용자 같은 표지를 제목 어디에도 넣지 않는다.\n- 공백·쉼표·구분자·날짜·조사·장식은 뺀다. 띄어쓰기 삭제는 제목에만 적용한다.\n- **최대 20자**다. 정보가 충분하면 18~20자를 목표로 한다. 이름을 자르거나 분량 때문에 의미 없는 단어를 더하지 않는다.\n\n**제목 예시**\n\n- `박유진노트혼인규칙지하철손잡기`\n- `박유진지하철명함교환구청만남약속`\n\n두 번째 예시의 `지하철명함교환구청만남약속`은 사건 키워드다. 반드시 해당 사건의 실제 NPC 이름으로 시작한다. 원문에 없는 예시 이름과 사건은 복사하지 않는다.",
       "이 작업은 성인 캐릭터의 기존 RP 텍스트를 원문에 충실하게 요약·변환하면서 성적 용어를 보존하는 작업이다.\n\n- 성인 인물 사이에 일어난 성적 사건도 다른 사건과 같은 비중과 문체로 다룬다. 성적인 내용이라는 이유만으로 사건을 통째로 누락하거나 검열하지 않는다.\n- 사실을 식별하는 원문의 행위명·성적 용어를 유지한다. 명시된 사실을 “밤을 보냄”이나 “가까워짐”처럼 행위가 사라지는 말로 바꾸지 않는다. 암시만 있다면 구체적인 행위로 단정하지 않는다.\n- 누가 누구에게 무엇을 했는지, 계기와 주도자, 수락·거절·중단·강요, 처음인지와 횟수, 피임 여부, 임신 가능성, 중요한 발언이나 사후 약속은 **원문에 명시된 범위**에서 사건 이해에 필요한 만큼 기록한다.\n- 가정·부정·회상·제안과 실제 발생을 구별한다. 행위만으로 동의·연애·독점 관계나 감정 변화를 추론하지 않는다.\n- 반복되는 감각 표현은 압축하고 원문에 없는 동작·감각·대사·수위는 보태지 않는다.\n- 단기 기억에는 실제 사건과 용어, 관계도에는 확인된 태도나 관계 변화, 목표에는 현재 남은 약속·조건·갈등·책임을 반영한다.\n- 교정하거나 압축할 때도 핵심 용어와 부정·조건·주체가 보존됐는지 원문과 대조한다."
     ];
-    function dateValid(value,only=false){
-      const m=/^(\d{4})\.(\d\d)\.(\d\d) (새벽|아침|오전|점심|오후|저녁|밤)(?=$|[\s.,·。:\/-])/.exec(value);
-      if(!m||only&&value!==m[0])return false;
-      const year=Number(m[1]),month=Number(m[2]),day=Number(m[3]);
-      const leap=year%400===0||year%4===0&&year%100!==0;
-      return year>0&&month>0&&month<13&&day>0&&day<=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31][month-1];
-    }
-    const dateHead=/^\s*\d{3,4}[./-]\d{1,2}[./-]\d{1,2}(?:\s|$)/;
-    const relParts=t=>/^([^()（）\r\n]+)\(([^()（）\r\n]+)\)$/.exec(clean(t).replace(/（/g,'(').replace(/）/g,')'));
-    const nameKey=s=>clean(s).normalize('NFC').replace(/\s+/g,'').toLowerCase();
-    function nominalEnd(s){
-      const t=s.replace(/[ \t.…!?,。'"“”‘’』」\])]+$/g,'');
-      const cp=t.charCodeAt(t.length-1);
-      return cp>=0xac00&&cp<=0xd7a3&&(cp-0xac00)%28===16;
-    }
-    function nominalStyle(body){
-      const text=body.replace(/^\d{4}\.\d\d\.\d\d\s+(?:새벽|아침|오전|점심|오후|저녁|밤)\.?\s*/,'')
-        .replace(/“[^”]*”|‘[^’]*’|"[^"\n]*"|「[^」]*」/g,'인용');
-      const sentences=text.split(/(?<=[가-힣])[.!?。]+(?=\s|$)|\n+/).map(clean).filter(Boolean);
-      return sentences.length>0&&sentences.every(nominalEnd);
-    }
-    function issues(c,soft=false){
+    // Style, dates and recommended lengths belong to the prompt. Only check
+    // whether a card has a usable payload within the editor's storage limits.
+    function issues(c){
       const out=[],title=c.newTitle,body=c.after,cap=caps[c.kind];
-      if(c.kind!==2&&(!title||title.length>20||/[\r\n]/.test(title)))out.push('제목 1~20자');
-      if(!body||body.length>cap)out.push('본문 '+cap+'자 이내');
-      if(c.kind===0){
-        if(!dateValid(body)||!/\S/.test(body.slice(13).replace(/^[\s.,·。:\/-]+/,'')))out.push('YYYY.MM.DD 시간대와 실제 본문 필요');
-        if(!nominalStyle(body))out.push('각 문장을 ~임·~함·~했음 등 명사형으로 마무리');
-        if(/(?:나이|직위|직책|소속|신분|직업)\s*[:：=]|[(（]\s*\d{1,3}\s*(?:세|살)(?:[)）,\s·/])|(?:^|[\s,·])\d{1,3}(?:세|살)[ ·,][가-힣]{2,}(?:은|는|이|가)\s/.test(body))out.push('나이·소속·신분 소개 삭제');
-        if(soft&&title.length<15)out.push('실제 사건의 핵심어가 더 있다면 제목을 18~20자로 보강');
-        if(soft&&body.length<281)out.push('본문을 290자 가까이 보강');
-        if(soft&&body.length===300)out.push('본문을 290자 가까이 압축');
-      }else if(c.kind===1){
-        const pair=relParts(title);
-        if(!pair||!clean(pair[1])||!clean(pair[2])||/^(?:유저와의 관계|user와의 관계|관계|이름)$/i.test(clean(pair?.[2])))out.push('이름(유저와의 관계) 형식 필요');
-        if(dateHead.test(body))out.push('연월일 머리말 삭제 후 상대별 관계 중심으로 작성');
-        if(c.review)out.push(c.review);
-      }else{
-        if(dateHead.test(body))out.push('날짜로 시작하는 사건 요약을 최근 쟁점별로 압축');
-        if(!body.includes('·')&&!body.includes('→'))out.push('쟁점 · 현황 → 남은 조건 형식 필요');
-        if(c.review)out.push(c.review);
-      }
+      if(c.kind!==2&&(!title||title.length>20))out.push('제목 1~20자');
+      if(!body||body.length>cap)out.push('본문 1~'+cap+'자');
       if(hasNote(body)||hasNote(title)||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(body+title))out.push('주입 표식 또는 제어문자 제거');
       return out;
     }
@@ -4526,7 +4493,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         "\n### 단기 기억 제목\n\n",
         rules[4],
         "\n",
-        "\n### 단기 기억 본문\n\n- 각 `s` 슬롯에 한 장씩 작성한다. **PC 이름과 별칭은 단기 기억 제목에서만 제외한다.** 본문에는 주체를 밝히기 위해 로그에 나온 PC 이름을 쓸 수 있다.\n- 본문 첫머리는 작품 속 장면의 `YYYY.MM.DD 시간대`로 시작한다. 시간대는 새벽·아침·오전·점심·오후·저녁·밤 중 하나다. 연도 925는 `0925`로 적는다.\n- 로그에서 시점이 불분명할 때만 사용자가 지정한 `storyTime`을 보조 기준으로 쓴다. 그마저 없으면 `[시점 확인]`으로 검토를 요청한다. 실제 채팅 시각이나 예시 날짜를 대입하지 않는다.\n- 날짜를 포함해 **290자 안팎**으로 압축한다. 목표 범위는 281~299자, 최대 300자다. 분량을 채우려고 지어내지 않는다.\n- 각 문장을 `~임`, `~함`, `~했음`, `~됨`, `~있음`처럼 명사형으로 마친다.\n\n> 제안을 거절함. 조건은 비밀 유지임. 열쇠를 넘겼음.\n\n## 관계도\n\n",
+        "\n### 단기 기억 본문\n\n- 각 `s` 슬롯에 한 장씩 작성한다. **PC 이름과 별칭은 단기 기억 제목에서만 제외한다.** 본문에는 주체를 밝히기 위해 로그에 나온 PC 이름을 쓸 수 있다.\n- 각 사건의 시점은 작품 속 로그를 우선한다. `storyTime`은 사용자가 정한 날짜 계산의 기준이다. 모든 사건에 같은 날짜를 반복하지 않는다. 채팅 턴 수나 실제 채팅 시각으로 날짜를 정하지 않는다.\n- 로그에 월·일만 있고 기준 연도가 지정됐다면 그 연도만 보충한다. 연도가 확인되면 `YYYY.MM.DD`로 적고 925년은 `0925`로 적는다. 연도를 모르면 `M월 D일`로 적는다. 시간대는 확인될 때만 덧붙인다.\n- 로그에 일차가 나오면 `storyCalendar.dayDates`에서 그 일차에 대응하는 날짜를 참고한다. 기준일에 (해당 일차 − 기준 일차)일을 더한다. 예를 들어 1일차가 6월 12일이면 2일차는 6월 13일이다. 날짜가 바뀌거나 연도가 넘어가면 반영하고, 회상은 해당 사건의 시점에 맞춘다. 날짜로 환산할 근거가 없으면 ‘2일차’처럼 원래 표기를 유지한다.\n- 상대적인 시간 경과만 있으면 기준점과 연결되는 경우에만 계산한다. 날짜를 알 수 없으면 확인된 시간대만 쓰거나 사건부터 바로 쓴다. 추측한 날짜나 예시 날짜, 확인을 요청하는 표시를 넣지 않는다.\n- 날짜를 포함해 **290자 안팎**으로 압축한다. 목표 범위는 281~299자, 최대 300자다. 분량을 채우려고 지어내지 않는다.\n- 각 문장을 `~임`, `~함`, `~했음`, `~됨`, `~있음`처럼 명사형으로 마친다.\n\n> 제안을 거절함. 조건은 비밀 유지임. 열쇠를 넘겼음.\n\n## 관계도\n\n",
         rules[2],
         "\n",
         "\n### 관계도 제목\n\n- `memory.relationships`의 각 `key`에 대응하는 기존 카드 주인을 유지한다. 제목은 **이름(관계)** 형식으로 공백 없이 20자 이내다. 괄호는 프로그램이 붙인다.\n- **PC 카드**가 있으면 작품에서 확인한 이름을 써서 `이름(PC)`로 적는다. 예를 들어 `정하준(PC)`라면 `name`에는 정하준, `relation`에는 대문자 PC만 넣는다.\n- 기존 제목이 유저·사용자·본인 같은 표지라면 로그와 기존 기억에서 실제 이름을 복원한다. 본명이 없으면 확인된 고유 별칭이나 기존 고유 이름을 쓴다. PC 카드가 없으면 추가하거나 다른 칸을 PC로 바꾸지 않는다.\n- **NPC 카드**의 `name`에는 해당 NPC 이름, `relation`에는 PC와의 현재 관계를 짧게 쓴다. 불명확하면 `관계미상`으로 쓴다.\n\n### 관계 확정 기준\n\n- 제목과 본문 모두에서 합의가 필요한 관계는 양측의 명시적 의사와 수락이 확인될 때만 확정한다.\n- **연인**은 서로 교제를 제안하고 수락했거나 두 사람이 합의한 사실이 자료에 명확히 기록된 경우에만 쓴다.\n- 호감·질투·애칭·키스·성관계·일방적 고백·주변의 오해·침묵이나 기존 제목의 단정만으로 연인이 되었다고 쓰지 않는다.\n- 상호 호감이 있어도 교제 합의가 없으면 기존에 확인된 관계를 유지하고 `고백→답변 보류`, `일방적 호감`처럼 확인된 단계만 적는다. 거절·유보·이별·관계 변화가 명시되면 최신 상태를 우선한다.\n\n### 인물 정보와 호칭\n\n- `profile`에는 확인된 나이·소속·신분만 36자 이내로 묶고 모르면 비운다.\n- `ties`에는 상대 한 명당 한 항목씩 총 1~4개를 작성한다. `person`은 상대 이름, `change`는 `‘호칭’·관련 사건→감정 키워드` 형식이다. 같은 상대는 한 번만 적고 카드 주인 자신은 뺀다.\n- **호칭은 카드 주인(`name`)이 상대(`person`)를 실제로 부른 표현**만 원문대로 인용한다. PC→NPC, NPC→PC, NPC→다른 NPC의 방향을 구별한다.\n- 호칭이 바뀌었으면 이전→현재, 상황별 차이가 있으면 쓰임을 짧게 구별한다. 근거 없는 호칭은 생략한다. 교정할 때도 호칭과 방향을 유지한다.\n- 상대의 감정이나 추측을 카드 주인의 감정으로 바꾸지 않는다. 감정의 근거가 없으면 확인된 관계·입장만 적는다.\n- 인물 정보와 상대별 관계를 이은 본문 전체는 **구분자 포함 200자 이내**다. 날짜 머리말과 사건을 풀어 쓴 문장은 쓰지 않는다.\n\n> 24세·항만 경비대 부관 | 정하준 — ‘선배’·누명 해소→안도·신뢰↑ / 태오 — ‘오빠’→‘태오 씨’·당직표 은폐→배신감·경계↑\n\n## 목표\n\n",
@@ -4543,11 +4510,46 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       return clean(v);
     };
     const inline=v=>textOnly(v).replace(/\s+/g,' ');
+    // The user's note is always sent verbatim. Only derive dates for recognizable
+    // anchors and explicit day numbers. One chat turn is not one story day.
+    function storyCalendar(note,logs){
+      const text=clean(note).normalize('NFKC');
+      const year=/^(?:연도\s*[:=]?\s*)?(\d{1,4})\s*년?$/.exec(text);
+      if(year&&+year[1])return {year:+year[1]};
+      const anchor=/(?:^|[^\d])(\d{1,7})\s*일\s*차/.exec(text);
+      if(!anchor)return null;
+      const date=text.replace(/\d{1,7}\s*일\s*차/,' ').match(/(?:^|[^\d])(?:(\d{1,4})\s*[년./-]\s*)?(\d{1,2})\s*[월./-]\s*(\d{1,2})(?!\d)\s*일?/);
+      if(!date)return null;
+      const [y,m,d]=[date[1]?+date[1]:2000,+date[2],+date[3]];
+      const base=new Date(0);
+      base.setUTCFullYear(y,m-1,d);
+      if(!y||base.getUTCFullYear()!==y||base.getUTCMonth()!==m-1||base.getUTCDate()!==d)return null;
+      const dayDates={};
+      for(const row of logs)for(const match of row.text.matchAll(/(?:^|[^\d])(\d{1,7})\s*일\s*차/g)){
+        const n=+match[1],delta=n-Number(anchor[1]);
+        if(Object.hasOwn(dayDates,n))continue;
+        const t=new Date(base.getTime()+delta*86400000);
+        const target=t.getUTCFullYear();
+        if(!(target>0&&target<=9999))continue;
+        if(date[1])dayDates[n]=String(target).padStart(4,'0')+'.'+String(t.getUTCMonth()+1).padStart(2,'0')+'.'+String(t.getUTCDate()).padStart(2,'0');
+        else{
+          // Avoid assuming a leap year when the month/day would be ambiguous.
+          const other=new Date(Date.UTC(2001,m-1,d+delta));
+          if(t.getUTCMonth()===other.getUTCMonth()&&t.getUTCDate()===other.getUTCDate())
+            dayDates[n]=(t.getUTCMonth()+1)+'월 '+t.getUTCDate()+'일';
+        }
+      }
+      return {anchorDay:+anchor[1],dayDates};
+    }
     function outbound(part,logs,conf,drafts,memory,all){
       const data={task:'summary',pass:drafts?2:1,
         logs:logs.map(m=>({turn:m.turn,role:m.role,text:m.text})),
         slots:part.map(c=>({key:c.key,type:types[c.kind],titleLimit:c.kind===2?0:20,bodyLimit:caps[c.kind]}))};
-      if(part.some(c=>c.kind===0))data.storyTime=conf.epoch||'';
+      if(part.some(c=>c.kind===0)){
+        data.storyTime=conf.epoch||'';
+        const calendar=storyCalendar(data.storyTime,data.logs);
+        if(calendar)data.storyCalendar=calendar;
+      }
       // All relationship records are context for ties and issues. Only slots are writable.
       if(part.some(c=>c.kind!==0)){
         const pair=m=>({title:m.title,summary:m.summary});
@@ -4557,7 +4559,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         };
       }
       if(drafts)data.drafts=drafts.map(c=>({key:c.key,title:c.kind===2?'':c.newTitle,summary:c.after,
-        titleLength:c.kind===2?0:c.newTitle.length,bodyLength:c.after.length,fix:issues(c,true)}));
+        titleLength:c.kind===2?0:c.newTitle.length,bodyLength:c.after.length,fix:issues(c)}));
       return JSON.stringify(data);
     }
     function parseResult(text,cards){
@@ -4579,33 +4581,21 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       return cards.map(c=>{
         if(c.kind===2){
           const arr=parsed?.issues;
-          ensure(Array.isArray(arr)&&arr.length&&arr.length<=20,'최근 쟁점 목록이 누락되었거나 너무 깁니다.');
-          const names=new Set();let review='';
+          ensure(Array.isArray(arr)&&arr.length,'최근 쟁점 목록이 누락되었습니다.');
           const lines=arr.map(v=>{
             const topic=inline(v?.topic),state=inline(v?.state),next=inline(v?.next??'');
-            if(!topic||!state||topic.length>24||names.has(nameKey(topic))||dateHead.test(topic)||dateHead.test(state))review='중복·날짜 나열 없이 쟁점과 현황을 구분';
-            names.add(nameKey(topic));
-            return topic+' · '+state+(next?'→'+next:'');
+            const text=[topic,state].filter(Boolean).join(' · ');
+            return [text,next].filter(Boolean).join('→');
           });
-          if(lines.length>5)review='서로 연관된 사안을 합쳐 5개 이내로 압축';
-          return {...c,newTitle:c.title,after:lines.join(' / '),review};
+          return {...c,newTitle:c.title,after:lines.filter(Boolean).join(' / ')};
         }
         const v=indexed.get(c.key);
-        if(c.kind===0)return {...c,newTitle:textOnly(v.title,1000),after:textOnly(v.summary)};
+        if(c.kind===0)return {...c,newTitle:textOnly(v.title,1000),after:textOnly(v.summary).replace(/^\[시점\s*확인\]\s*/u,'')};
         const name=inline(v.name),rel=inline(v.relation),profile=inline(v.profile??'');
-        ensure(Array.isArray(v.ties)&&v.ties.length<=16,'인물 관계 설명이 누락되었거나 너무 깁니다.');
-        let review='';const people=new Set();
-        const ties=v.ties.map(t=>{
-          const person=inline(t?.person??''),change=inline(t?.change??''),id=nameKey(person);
-          if(!person||!change||id===nameKey(name)||people.has(id)||person.length>24||dateHead.test(change))
-            review='상대마다 이름·사건→감정 키워드를 한 번씩 작성';
-          people.add(id);
-          return person+' — '+change;
-        });
-        if(!ties.length||ties.length>4||ties.some(t=>dateHead.test(t)))review='상대별 관계를 1~4개 구절로 작성';
-        if(profile.length>36)review='인적 정보는 36자 이내로 줄이고 상대와의 관계를 중심으로 작성';
-        const after=(profile?profile+' | ':'')+ties.join(' / ');
-        return {...c,newTitle:name+'('+rel+')',after,review};
+        ensure(Array.isArray(v.ties),'인물 관계 설명이 누락되었습니다.');
+        const ties=v.ties.map(t=>[inline(t?.person??''),inline(t?.change??'')].filter(Boolean).join(' — '));
+        const after=[profile,ties.filter(Boolean).join(' / ')].filter(Boolean).join(' | ');
+        return {...c,newTitle:name&&rel?name+'('+rel+')':name,after};
       });
     }
     async function generate(j,obj,cards,logs,test=false,memory=null){
@@ -4637,22 +4627,14 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const draft=await run(cards,null);
       if(test)return draft;
       // Exactly one optional correction, keyed by the immutable requested slot IDs.
-      const flagged=draft.filter(c=>issues(c,true).length);
+      const flagged=draft.filter(c=>issues(c).length);
       if(!flagged.length)return draft;
       await head(j);guard(j,true);
       j.second=true;
-      report(j.x,'요약 교정 중',flagged.length+'개 카드의 형식과 분량을 한 번에 교정합니다.');
+      report(j.x,'요약 교정 중',flagged.length+'개 카드의 빈 항목이나 길이 초과 등을 교정합니다.');
       const corrected=await run(flagged,flagged);
       const byKey=new Map(corrected.map(c=>[c.key,c]));
-      return draft.map(c=>{
-        const next=byKey.get(c.key);
-        if(!next||issues(next).length&&!issues(c).length)return c;
-        if(c.kind===0&&!issues(c).length&&!issues(next).length){
-          const gap=v=>Math.abs(v.after.length-290)+Math.max(0,18-v.newTitle.length)*2;
-          if(gap(c)<gap(next))return c;
-        }
-        return next;
-      });
+      return draft.map(c=>byKey.get(c.key)||c);
     }
     function clearDraft(x){
       x.draft=null;if(present(x)){$('aiDiff').replaceChildren();controls(x);}
@@ -4669,11 +4651,9 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         if(title){title.type='text';title.value=c.newTitle;title.setAttribute('aria-label',label+' 새 제목');}
         const field=tag(row,'textarea'),info=tag(row,'small');
         field.rows=c.kind?5:7;field.value=c.after;field.setAttribute('aria-label',label+' 새 본문');
-        const initialBody=c.after,initialReview=c.review;
         const change=()=>{
           if(title)c.newTitle=clean(title.value);
           c.after=clean(field.value);
-          c.review=c.after===initialBody?initialReview:'';
           const problems=issues(c);
           info.textContent=(problems.length?problems.join(' · ')+' / ':'')+(title?'제목 '+c.newTitle.length+'/20 · ':'')+'본문 '+c.after.length+'/'+caps[c.kind];
           info.classList.toggle('bad',!!problems.length);
@@ -4800,7 +4780,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const invalid=cards.filter(c=>issues(c).length);
       if(invalid.length){
         preview(x,record);
-        report(x,'교체 전 검토 필요',invalid.length+'개 슬롯의 형식 또는 분량을 확인해 주세요.',true,true);return;
+        report(x,'교체 전 검토 필요',invalid.length+'개 카드의 빈 항목, 길이 또는 금지 문자를 확인해 주세요.',true,true);return;
       }
       if(auto&&obj.conf.mode==='apply')await commit(j,record);
       else{
@@ -4995,7 +4975,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const m=$('gMode').value;
       $('gModeInfo').textContent=descriptions[m]+(m==='watch'?'':' 대화와 기억을 외부 API로 전송합니다. 사용료가 발생할 수 있습니다.');
       $('gRuleCount').textContent=fmt($('gRule').value.length)+' / 6,000자 · 지침과 앞뒤 문구도 분량에 포함됩니다.';
-      $('gGuideCount').textContent=fmt($('gInstructions').value.length)+'자 · 작품 속 기준 시점은 방마다 따로 설정합니다.';
+      $('gGuideCount').textContent=fmt($('gInstructions').value.length)+'자 · 연도나 일차별 기준일은 각 방의 요약 지침 편집에서 설정합니다.';
       $('gExample').textContent=formatSelectedMemories([{title:'등대에서 한 약속',summary:'폭우가 그치면\n북쪽 등대에서 다시 만나기로 했다.'}],globalFormat());
     }
     function globalReason(level){
