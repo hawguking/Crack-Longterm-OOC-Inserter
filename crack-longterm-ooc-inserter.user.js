@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Crack RE-Member
 // @namespace    https://github.com/hawguking/Crack-Longterm-OOC-Inserter
-// @version      2.3.1
+// @version      2.3.2
 // @description  장기기억 주입과 API 요약의 전체 기본값 및 채팅방별 설정을 지원합니다. 단기 기억·관계도·목표를 검토하고 교체할 수 있습니다.
 // @author       Hawguking
 // @homepageURL  https://github.com/hawguking/Crack-Longterm-OOC-Inserter
@@ -1492,7 +1492,7 @@
 
   const host=document.createElement('div');
   host.id=PANEL_ID;
-  host.dataset.oocVersion='2.3.1';
+  host.dataset.oocVersion='2.3.2';
   const root=host.attachShadow({mode:'closed'});
   const $=id=>root.getElementById(id);
   const items=sel=>Array.from(root.querySelectorAll(sel));
@@ -2117,7 +2117,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         </select></div>
        <small id="aiSaved" role="status" aria-live="polite"></small>
       </fieldset>
-      <div class="spread labSection" id="aiSummaryHead"><span class="rmLabel"><h3>API 요약</h3><button type="button" class="rmInfo" id="aiScopeInfo" aria-label="API 요약 전송 범위 도움말" aria-describedby="aiScopeDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><span class="labPill">v2.3.1</span></div>
+      <div class="spread labSection" id="aiSummaryHead"><span class="rmLabel"><h3>API 요약</h3><button type="button" class="rmInfo" id="aiScopeInfo" aria-label="API 요약 전송 범위 도움말" aria-describedby="aiScopeDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><span class="labPill">v2.3.2</span></div>
       <div class="labBox" aria-live="polite"><div class="spread"><strong id="aiStatus">알림 대기 중</strong><small id="aiModeText"></small></div><small id="aiReport"></small></div>
       <details id="aiDiag" hidden>
        <summary>마지막 Gemini 오류</summary>
@@ -2560,7 +2560,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     badge.hidden=!(held||s.recover||on||waiting);
     badge.style.background=held||waiting?'#3389ff':s.recover?'#ef8d02':'#13b674';
     memoryLab.scopeStatus();
-    $('room').textContent='v2.3.1  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
+    $('room').textContent='v2.3.2  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
     $('recovery').hidden=!s.recover;
     $('loading').textContent=s.task&&!held?'장기기억을 읽고 있습니다'+(s.task.progress?' · '+fmt(s.task.progress)+'개':'…'):'';
     $('error').textContent=s.err;
@@ -3079,7 +3079,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     function showDiagnostic(d){
       const count=n=>Number.isSafeInteger(n)?String(n):'미제공';
       const tokens='토큰 · 입력 '+count(d.promptTokens)+' / 추론 '+count(d.thinkingTokens)+' / 답변 '+count(d.outputTokens)+' / 전체 '+count(d.totalTokens);
-      const lines=['RE-Member v2.3.1 · Gemini · '+d.stage+' · '+d.code,
+      const lines=['RE-Member v2.3.2 · Gemini · '+d.stage+' · '+d.code,
         '모델 '+d.model+' · 추론 '+(d.reasoning==='default'?'모델 기본값':d.reasoning),
         'HTTP '+(d.http||'응답 없음')+(d.service?' · '+d.service:'')+' · '+(d.ms==null?'시간 미확인':(d.ms/1000).toFixed(1)+'초'),
         '요청 슬롯 '+d.slots+'개 · 출력 한도 '+count(d.limit)];
@@ -3505,7 +3505,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         let total=0,active=0,count=0,includeIntro=false,approximate=false,relative=false,source='';
         for(let n=1;;n++){
           check();
-          ensure(n<=80,cp?broken:'요약 구간을 확인하려면 너무 많은 대화가 필요합니다. 임의로 잘라 보내지 않았습니다.');
+          // Continue while the cursor advances and each page adds unique messages.
           const data=await page(cursor);
           check();
           ensure(Array.isArray(data?.messages),'대화 기록의 응답 형식이 다릅니다.');
@@ -4016,7 +4016,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const text=fullInstructions($('aiInstructions').value);
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/plain;charset=utf-8'}));
-      a.download='Crack-RE-Member-Instructions-2.3.1.txt';
+      a.download='Crack-RE-Member-Instructions-2.3.2.txt';
       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);
     });
     $('aiClear').onclick=action(x=>{
@@ -4120,27 +4120,41 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         guard(j);
         for(const row of data.summaries){
           const id=cardID(row);
-          ensure(/^[a-z\d_-]{1,128}$/i.test(id)&&!seen.has(id),'항목 식별자가 중복되거나 누락되었습니다.');
-          seen.add(id);all.push(row);
+          if(id){
+            ensure(!seen.has(id),'중복된 카드 식별자가 있어 쓰지 않았습니다.');
+            seen.add(id);
+          }
+          all.push(row);
         }
         const next=data.nextCursor??data.pagination?.nextCursor??data.pageInfo?.nextCursor;
         const more=data.hasNext??data.hasMore??data.pagination?.hasNext??data.pageInfo?.hasNextPage;
         ensure(more!==true||next,'다음 요약 메모리 페이지가 누락되었습니다.');
         cursor=more===false?'':String(next||'');
-        ensure(!cursor||(!visited.has(cursor)&&visited.size<40&&data.summaries.length),'전체 요약 메모리를 확인하지 못했습니다.');
+        ensure(!cursor||(!visited.has(cursor)&&data.summaries.length&&data.summaries.some(r=>cardID(r))),'전체 요약 메모리를 확인하지 못했습니다.');
         if(cursor){visited.add(cursor);await nap(100);}
       }while(cursor);
       return all;
     }
+    const writable=r=>!r.isDeleted&&!r.deletedAt&&r.deleted!==true&&
+      String(r.createdBy||'').toLowerCase()!=='user'&&r.badge!=='추가'&&canEdit(r);
+    function targetRows(rows){
+      const marked=rows.filter(r=>generatedCard(r)&&!r.deleted&&(r.isNew===true||r.badge==='N'||r.isCurrentTurn===true));
+      const candidates=marked.length?marked:rows.filter(r=>r.isNew!==false);
+      return candidates.filter(r=>writable(r)&&r.isCurrentTurn!==false);
+    }
+    function originalPair(row,k){
+      const summary=[row.summary,row.content,row.text].find(v=>typeof v==='string');
+      ensure(typeof summary==='string',groups[k]+' 원문 본문을 읽을 수 없습니다. 원복할 수 있도록 원문을 확인한 뒤 다시 시도하세요.');
+      return {title:typeof row.title==='string'?row.title:'',summary};
+    }
     function targets(rows,k){
-      const valid=rows.filter(r=>!r.isDeleted&&String(r.createdBy||'').toLowerCase()!=='user'&&r.badge!=='추가'&&canEdit(r));
-      const explicit=valid.filter(r=>r.isNew===true||r.badge==='N'||r.isCurrentTurn===true);
-      const current=explicit.length?explicit:valid.filter(r=>r.isCurrentTurn!==false);
-      ensure(current.length&&(k!==2||current.length===1),groups[k]+'에서 이번 턴에 교체할 카드를 확인하지 못했습니다.');
+      const current=targetRows(rows);
+      ensure(k!==2||current.length<=1,'이번 턴에 수정 가능한 목표가 여러 개라 교체 대상을 구분할 수 없습니다.');
       return current.slice().reverse().map((row,i)=>{
-        const id=cardID(row),title=typeof row.title==='string'?row.title:'',before=row.summary??row.content??row.text;
-        ensure(typeof before==='string'&&before.length<=caps[k]&&(k===2||title.length<=20),groups[k]+' 원문의 구조나 길이가 예상과 달라 중단했습니다.');
-        return {kind:k,key:codes[k]+(i+1),id,title,before};
+        // Existing server data may exceed the current editor limits. Preserve it verbatim.
+        ensure(/^[a-z\d_-]{1,128}$/i.test(cardID(row)),groups[k]+' 교체 대상의 식별자를 확인할 수 없습니다.');
+        const {title,summary}=originalPair(row,k);
+        return {kind:k,key:codes[k]+(i+1),id:cardID(row),title,before:summary};
       });
     }
     async function snapshot(j){
@@ -4149,6 +4163,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         const rows=await fetchType(j,k);
         original[types[k]]=rows;cards.push(...targets(rows,k));
       }
+      ensure(cards.length,'이번 턴에 교체할 수 있는 자동 생성 카드가 없습니다.');
       ensure(new Set(cards.map(c=>c.id)).size===cards.length,'중복 카드가 있어 쓰지 않았습니다.');
       return {original,cards};
     }
@@ -4288,8 +4303,8 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     }
     function rawCard(rows,c){
       const row=rows.find(r=>cardID(r)===c.id);
-      ensure(row&&!row.isDeleted&&canEdit(row),mismatch);
-      return {title:typeof row.title==='string'?row.title:'',summary:row.summary??row.content??row.text};
+      ensure(row&&writable(row)&&row.isCurrentTurn!==false,mismatch);
+      return originalPair(row,c.kind);
     }
     const pair=(c,after)=>after?{title:c.newTitle,summary:c.after}:{title:c.title,summary:c.before};
     const equalPair=(a,b)=>a.title===b.title&&a.summary===b.summary;
@@ -4298,9 +4313,13 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const todo=[];
       for(let k=0;k<types.length;k++){
         const rows=await fetchType(j,k);
-        const original=record.original[types[k]];
-        if(!restore)ensure(rows.length===original.length&&rows.every(row=>original.some(r=>cardID(r)===cardID(row))),mismatch);
-        for(const c of cards.filter(v=>v.kind===k)){
+        // A manual or historical card outside the write set can change independently.
+        const selected=cards.filter(v=>v.kind===k);
+        if(!restore&&!verify){
+          const live=targetRows(rows);
+          ensure(live.length===selected.length&&selected.every(c=>live.some(r=>cardID(r)===c.id)),mismatch);
+        }
+        for(const c of selected){
           const current=rawCard(rows,c),expect=pair(c,restore),target=pair(c,!restore);
           if(verify){ensure(equalPair(current,target),'저장된 '+groups[k]+'의 제목 또는 본문이 다릅니다. 백업을 확인하세요.');continue;}
           if(restore&&equalPair(current,target))continue;
@@ -4336,7 +4355,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         if(j.done&&j.done%3===0)await head(j);
         const target=pair(c,!restore);
         const payload={summary:target.summary};
-        if(c.kind!==2||target.title)payload.title=target.title;
+        if(c.kind!==2&&(target.title.length<=20||target.title!==pair(c,restore).title))payload.title=target.title;
         report(x,restore?'원본 복원 중':'새 카드 저장 중',groups[c.kind]+' · '+(j.done+1)+' / '+todo.length);
         guard(j,true);j.submitted=true;
         await requestCrack(x,j.ctrl.signal,'/summaries/'+encodeURIComponent(c.id),payload);
@@ -4344,7 +4363,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         await nap(120);
       }
       guard(j);await head(j);
-      report(x,'서버에서 다시 확인 중','세 항목의 제목과 본문을 원본 백업과 대조합니다.');
+      report(x,'서버에서 다시 확인 중','대상 카드의 제목과 본문을 원본 백업과 대조합니다.');
       await compare(j,record,restore,true);
       await head(j);guard(j);
       const finalBackup={...backup,restored:restore,phase:restore?'restored':'complete'};
@@ -4364,10 +4383,10 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       if(!row||row.deletedAt||row.deleted===true||row.isDeleted)return null;
       const title=typeof row.title==='string'?row.title:'',summary=row.summary??row.content??row.text;
       if(typeof summary!=='string'||!summary.trim())return null;
-      ensure(!hasNote(title)&&!hasNote(summary),'참고 기억에 주입 표식이 남아 있습니다. 해당 기억을 확인하세요.');
+      if(hasNote(title)||hasNote(summary))return null; // Never send a contaminated optional reference.
       return {title,summary};
     }
-    const generatedShort=r=>String(r.createdBy||'').toLowerCase()!=='user'&&r.badge!=='추가'&&!r.isDeleted&&!r.deletedAt;
+    const generatedCard=r=>String(r.createdBy||'').toLowerCase()!=='user'&&r.badge!=='추가'&&!r.isDeleted&&!r.deletedAt;
     function morePages(data,visited){
       const next=data.nextCursor??data.pagination?.nextCursor??data.pageInfo?.nextCursor;
       const more=data.hasNext??data.hasMore??data.pagination?.hasNext??data.pageInfo?.hasNextPage;
@@ -4390,8 +4409,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         for(const r of page.summaries){
           const id=cardID(r),card=referenceCard(r);
           if(!card)continue;
-          ensure(id,'장기 기억 항목의 식별자가 누락되었습니다.');
-          if(ids.has(id))continue;
+          if(id?ids.has(id):rows.some(other=>equalPair(other,card)))continue;
           ids.add(id);rows.push(card);
           if(rows.length===10)return {first,rows};
         }
@@ -4409,7 +4427,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         check();if(trigger())return;
         const page=await summaryPage(x,signal,'shortTerm',cursor,true);
         check();if(trigger())return;
-        all.push(...page.summaries.filter(generatedShort));
+        all.push(...page.summaries.filter(generatedCard));
         cursor=morePages(page,visited);
       }while(cursor);
       const fresh=all.filter(r=>r.isCurrentTurn===true||r.isNew===true||r.badge==='N');
@@ -4418,10 +4436,11 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     }
     async function memoryFor(j,st,snap){
       const {x}=j,old=st.backup,observed=x.observed;
+      if(!snap.cards.some(c=>c.kind!==0))return {shortTerm:[],longTerm:[],note:'단기 기억만 작성 · 대화 로그 사용',first:null};
       const long=await recentLong(j);
       const presentShort=snap.cards.filter(c=>c.kind===0);
       const ids=new Set(presentShort.map(c=>c.id));
-      const historical=snap.original.shortTerm.filter(r=>!ids.has(cardID(r))&&generatedShort(r)&&
+      const historical=snap.original.shortTerm.filter(r=>!ids.has(cardID(r))&&generatedCard(r)&&
         (r.isCurrentTurn===false||r.isNew===false||!canEdit(r))).map(referenceCard).filter(Boolean);
       const lastSeen=read(x,'alerts',[]).find(v=>v!==j.group);
       const verified=old&&old.head!==j.head&&old.group!==j.group&&(!lastSeen||old.group===lastSeen)&&['complete','restored'].includes(old.phase)
@@ -4466,9 +4485,10 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     // whether a card has a usable payload within the editor's storage limits.
     function issues(c){
       const out=[],title=c.newTitle,body=c.after,cap=caps[c.kind];
-      if(c.kind!==2&&(!title||title.length>20))out.push('제목 1~20자');
+      if(c.kind!==2&&(!title||title!==c.title&&title.length>20))out.push('제목 1~20자');
       if(!body||body.length>cap)out.push('본문 1~'+cap+'자');
-      if(hasNote(body)||hasNote(title)||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(body+title))out.push('주입 표식 또는 제어문자 제거');
+      const changedTitle=c.kind!==2&&title!==c.title?title:'';
+      if(hasNote(body)||hasNote(changedTitle)||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(body+changedTitle))out.push('주입 표식 또는 제어문자 제거');
       return out;
     }
     function validate(cards){
@@ -4505,8 +4525,8 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     function fullInstructions(text){
       return typeof text==='string'?text:directions({});
     }
-    const textOnly=(v,limit=5000)=>{
-      ensure(typeof v==='string'&&v.length<limit,'텍스트 응답의 형식이나 길이가 올바르지 않습니다.');
+    const textOnly=v=>{
+      ensure(typeof v==='string','응답에서 카드 내용을 텍스트로 읽을 수 없습니다.');
       return clean(v);
     };
     const inline=v=>textOnly(v).replace(/\s+/g,' ');
@@ -4570,32 +4590,35 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const indexed=new Map();
       for(const [kind,field] of [[0,'cards'],[1,'relationships']]){
         const keys=new Set(cards.filter(c=>c.kind===kind).map(c=>c.key));
-        const entries=parsed[field]===undefined?[]:parsed[field];
+        const entries=parsed[field]??[];
         ensure(Array.isArray(entries)&&entries.length===keys.size,missing);
         for(const v of entries){
           ensure(keys.delete(v?.key)&&!indexed.has(v.key),missing);
           indexed.set(v.key,v);
         }
       }
-      if(!cards.some(c=>c.kind===2))ensure(parsed.issues===undefined||Array.isArray(parsed.issues)&&!parsed.issues.length,missing);
+      if(!cards.some(c=>c.kind===2))ensure(parsed.issues==null||Array.isArray(parsed.issues)&&!parsed.issues.length,missing);
       return cards.map(c=>{
         if(c.kind===2){
           const arr=parsed?.issues;
           ensure(Array.isArray(arr)&&arr.length,'최근 쟁점 목록이 누락되었습니다.');
           const lines=arr.map(v=>{
-            const topic=inline(v?.topic),state=inline(v?.state),next=inline(v?.next??'');
+            if(typeof v==='string')return inline(v);
+            const topic=inline(v?.topic??''),state=inline(v?.state??''),next=inline(v?.next??'');
             const text=[topic,state].filter(Boolean).join(' · ');
             return [text,next].filter(Boolean).join('→');
           });
           return {...c,newTitle:c.title,after:lines.filter(Boolean).join(' / ')};
         }
         const v=indexed.get(c.key);
-        if(c.kind===0)return {...c,newTitle:textOnly(v.title,1000),after:textOnly(v.summary).replace(/^\[시점\s*확인\]\s*/u,'')};
-        const name=inline(v.name),rel=inline(v.relation),profile=inline(v.profile??'');
+        if(c.kind===0)return {...c,newTitle:textOnly(v.title??''),after:textOnly(v.summary).replace(/^\[시점\s*확인\]\s*/u,'')};
+        const name=inline(v.name??''),rel=inline(v.relation??''),profile=inline(v.profile??'');
+        const newTitle=name&&rel?name+'('+rel+')':name||inline(v.title??'');
+        if(v.ties==null&&typeof v.summary==='string')return {...c,newTitle,after:clean(v.summary)};
         ensure(Array.isArray(v.ties),'인물 관계 설명이 누락되었습니다.');
-        const ties=v.ties.map(t=>[inline(t?.person??''),inline(t?.change??'')].filter(Boolean).join(' — '));
+        const ties=v.ties.map(t=>typeof t==='string'?inline(t):[inline(t?.person??''),inline(t?.change??'')].filter(Boolean).join(' — '));
         const after=[profile,ties.filter(Boolean).join(' / ')].filter(Boolean).join(' | ');
-        return {...c,newTitle:name&&rel?name+'('+rel+')':name,after};
+        return {...c,newTitle,after};
       });
     }
     async function generate(j,obj,cards,logs,test=false,memory=null){
@@ -4632,7 +4655,15 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       await head(j);guard(j,true);
       j.second=true;
       report(j.x,'요약 교정 중',flagged.length+'개 카드의 빈 항목이나 길이 초과 등을 교정합니다.');
-      const corrected=await run(flagged,flagged);
+      let corrected;
+      try{corrected=await run(flagged,flagged);}
+      catch(e){
+        // Never auto-apply an invalid first pass. Keep the editable draft after a failed repair.
+        guard(j,true);
+        if(!(e instanceof ReplyError))throw e;
+        j.correctionError=e.message;
+        return draft;
+      }
       const byKey=new Map(corrected.map(c=>[c.key,c]));
       return draft.map(c=>byKey.get(c.key)||c);
     }
@@ -4780,7 +4811,9 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const invalid=cards.filter(c=>issues(c).length);
       if(invalid.length){
         preview(x,record);
-        report(x,'교체 전 검토 필요',invalid.length+'개 카드의 빈 항목, 길이 또는 금지 문자를 확인해 주세요.',true,true);return;
+        if(j.geminiFailure)showDiagnostic(j.geminiFailure);
+        const detail=invalid.map(c=>groups[c.kind]+' '+c.key+' · '+issues(c).join(', ')).join(' / ');
+        report(x,'교체 전 검토 필요',(j.correctionError?'교정 실패 · '+j.correctionError+'\n1차 초안을 직접 수정할 수 있습니다.\n':'')+detail,true,true);return;
       }
       if(auto&&obj.conf.mode==='apply')await commit(j,record);
       else{
