@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Crack RE-Member
 // @namespace    https://github.com/hawguking/Crack-Longterm-OOC-Inserter
-// @version      2.3.3
+// @version      2.3.4
 // @description  장기기억 주입과 API 요약의 전체 기본값 및 채팅방별 설정을 지원합니다. 단기 기억·관계도·목표를 검토하고 교체할 수 있습니다.
 // @author       Hawguking
 // @homepageURL  https://github.com/hawguking/Crack-Longterm-OOC-Inserter
@@ -97,7 +97,8 @@
     } else {
       const original=entry.emitter;
       function adapted(transmit,body,...rest) {
-        const forward=()=>Reflect.apply(original,this,[transmit,body,...rest]);
+        const forward=tail=>Reflect.apply(original,this,[transmit,
+          tail?{...body,message:body.message+tail}:body,...rest]);
         if (joint.binding?.adapted!==adapted || !body || body.eventId || body.reroll || body.autoPlay ||
             typeof body.message!=='string' || !body.message.trim()) return forward();
         const team=['wiki','ooc'].map(k=>joint.enabled.get(k)).filter(p=>p?.matches(body));
@@ -158,7 +159,7 @@
       const read=mode==='count' || mode==='get';
       const tx=db.transaction(store,read?'readonly':'readwrite',read?{}:{durability:'strict'});
       const target=tx.objectStore(store);
-      const job=mode==='add'?target.add(value,key):target[mode](key);
+      const job=mode==='add'||mode==='put'?target[mode](value,key):target[mode](key);
       tx.oncomplete=()=>resolve(job.result);
       tx.onabort=()=>reject(tx.error || new Error('복구 저장소 처리 실패'));
     });
@@ -176,11 +177,16 @@
     return wiki && (tail.endsWith('\n'+wikiEnd) || (tail.includes('\n'+wikiEnd+'\n\n'+oocBegin+'\n') && tail.endsWith('\n'+oocEnd)));
   }
   function assertJournal(record,room,index=0) {
-    insist(record?.v===(index?3:4) && record.story===room.story && record.chat===room.chat &&
+    const input=index===0 && record?.v===5;
+    const validInput=input && Array.isArray(record.prior) && record.prior.length && record.prior.every(messageIdOK) &&
+      Array.isArray(record.anchors) && record.anchors.length && record.anchors.every(id=>record.prior.includes(id)) &&
+      record.items?.length===1 && (record.items[0]?.id===null ||
+        (messageIdOK(record.items[0]?.id) && !record.prior.includes(record.items[0].id)));
+    insist((validInput || record?.v===(index?3:4)) && record.story===room.story && record.chat===room.chat &&
       typeof record.token==='string' && Array.isArray(record.items) &&
       record.items.length>=1 && record.items.length<=(index===2?1:MAX_REPLIES) &&
       new Set(record.items.map(t=>t?.id)).size===record.items.length &&
-      record.items.every(t=>messageIdOK(t?.id) && typeof t.before==='string' && t.before.trim() &&
+      record.items.every(t=>(validInput || messageIdOK(t?.id)) && typeof t.before==='string' && t.before.trim() &&
          !hasNote(t.before) && validTail(t.tail,index) && (t.before+t.tail).length<=EDIT_CAP),
       '원문 복구 기록의 형식이나 대상 방을 확인할 수 없습니다.');
   }
@@ -727,6 +733,11 @@
     if (!record) return result;
     const box=unbox(result);
     function show(m) {
+      if (record.v===5) {
+        const row=record.items[0];
+        return ownInput(m,record) && (!row.id || row.id===m._id) &&
+          sameText(m.content,row.before+row.tail) ? {...m,content:row.before}:m;
+      }
       if (!roomOK(m,record) || m.role!=='assistant') return m;
       const entry=record.items.find(t=>t.id===m._id);
       return entry && m.content===entry.before+entry.tail ? {...m,content:entry.before}:m;
@@ -791,11 +802,11 @@
         Object.defineProperty(page,'cursor',{value:data.nextCursor});
         return page;
       },
-      async one(id) {
+      async one(id,role='assistant') {
         const data=await call(api.one,single(api.one,id));
         const m=data?.message?._id?data.message:data;
-        insist(pageMatches(data,room) && roomOK(m,room) && m._id===id && m.role==='assistant' && typeof m.content==='string',
-          '원래 AI 답변을 확인하지 못했습니다.');
+        insist(pageMatches(data,room) && roomOK(m,room) && m._id===id && m.role===role && typeof m.content==='string',
+          role==='user'?'새 방의 사용자 메시지를 확인하지 못했습니다.':'원래 AI 답변을 확인하지 못했습니다.');
         return m;
       },
       async edit(id,message) {
@@ -870,7 +881,79 @@
     }
     return replies;
   }
+  // A first-turn user message does not have a server ID at send time.
+  // Bind by the selected boundary and the exact sent text. Never look up
+  // an ancestor's room, even when its ID is present on an inherited row.
+  const sameText=(a,b)=>typeof a==='string' && a.replace(/\r\n?/g,'\n')===b.replace(/\r\n?/g,'\n');
+  function ownInput(m,record) {
+    return roomOK(m,record) && m.role==='user' && !m.isDeleted &&
+      !record.prior.includes(m._id) && typeof m.content==='string';
+  }
+  function branchInput(page,record) {
+    const row=record.items[0];
+    if (row.id) return page.find(m=>m._id===row.id && ownInput(m,record));
+    const at=page.findIndex(m=>record.prior.includes(m._id));
+    if (at===-1) {
+      // Some first pages no longer show the inherited boundary. Require one
+      // explicitly local user and the entire injected text in this case.
+      const users=page.filter(m=>m.role==='user');
+      const m=users[0];
+      return users.length===1 && ownInput(m,record) && (m.chatId===record.chat || m.episodeId===record.chat) &&
+        sameText(m.content,row.before+row.tail) ? m : null;
+    }
+    if (!at || !record.anchors.includes(page[at]._id)) return null;
+    const m=page[at-1];
+    return ownInput(m,record) && (sameText(m.content,row.before+row.tail) ||
+      sameText(m.content,row.before)) ? m : null;
+  }
+  async function restoreInput(api,record,{rejected=false,answered=false}={}) {
+    const row=record.items[0];
+    const page=await api.list();
+    const input=branchInput(page,record);
+    if (!input && !row.id && rejected && page[0]?._id===record.anchors[0]) {
+      await clearJournal(record);
+      return false;
+    }
+    const mismatch='분기 첫 입력이 달라졌거나 전송을 확인할 수 없습니다. 원문 보기에서 확인해 주세요.';
+    if (!row.id) {
+      insist(input,mismatch);
+      row.id=input._id;
+      // Keep the verified ID for manual retries, even if the chat advances.
+      const saved=await journalOp(record,0,'get');
+      insist(saved?.token===record.token,'다른 복구 기록이 있어 보존했습니다.');
+      await journalOp(record,0,'put',record);
+    }
+    const live=await api.one(row.id,'user');
+    const eligible=m=>ownInput(m,record) && m._id===row.id;
+    insist(eligible(live),mismatch);
+    const at=page.findIndex(m=>m._id===row.id);
+    if (at>=0) insist(input && sameText(input.content,live.content),mismatch);
+    const reply=at>0?page[at-1]:null;
+    const paired=reply?.role==='assistant' && roomOK(reply,record) && !record.prior.includes(reply._id);
+    insist(!answered || paired,'첫 입력과 새 AI 답변의 순서를 확인하지 못했습니다.');
+    if (!sameText(live.content,row.before)) {
+      insist(sameText(live.content,row.before+row.tail),mismatch);
+      insist(live.isEditable!==false && live.canEdit!==false,'크랙이 첫 입력의 편집을 허용하지 않아 원문을 보관했습니다.');
+      // A lost PATCH acknowledgement is resolved by a read, never a second send.
+      let failed;
+      try {await api.edit(row.id,row.before);} catch(e) {failed=e;}
+      const restored=await api.one(row.id,'user');
+      if (!eligible(restored) || !sameText(restored.content,row.before))
+        throw failed || new ReplyError('첫 사용자 메시지 원문 복원을 확인하지 못했습니다.');
+    }
+    if (paired && !reply.error && typeof reply.content==='string') {
+      const check=await api.list();
+      const index=check.findIndex(m=>m._id===row.id);
+      const answer=check[index-1];
+      insist(index>0 && eligible(check[index]) && sameText(check[index].content,row.before) &&
+        roomOK(answer,record) && answer.role==='assistant' && answer._id===reply._id &&
+        (!answered || answer.content===reply.content),'첫 입력 복원 후 AI 답변이 달라졌습니다. 대화를 확인해 주세요.');
+    }
+    await clearJournal(record);
+    return true;
+  }
   async function restoreVerified(api,record,touched=null,uncertain=null) {
+    if (record.v===5) return restoreInput(api,record);
     const problems=[];
     for (const row of record.items.slice().reverse()) {
       if (touched && !touched.has(row.id)) continue;
@@ -1071,15 +1154,38 @@
   // and lend unused capacity back. A memory is never cut mid-entry.
   function allocate(ctx,messages) {
     const wiki=ctx.parts.find(p=>p.id==='wiki'),ooc=ctx.parts.find(p=>p.id==='ooc');
-    // An inherited reply may be visible even before the first local answer.
-    // Leave it untouched, including when marked editable. Never pick an older
-    // answer or append hidden reference material to the user's own message.
+    // A selected ancestral reply must never be edited, even temporarily.
     const first=messages[0];
     const selected=ctx.prev?messages.find(m=>m._id===ctx.prev):first;
-    if (selected && !roomOK(selected,ctx.room) && (selected===first ||
-        (first.parentTurnId && selected.parentTurnId===first.parentTurnId && selected.role==='assistant'))) {
-      for (const p of ctx.parts) p.note='분기 전 답변 보호 · 새 방의 답변이 생기면 자동 주입 재개';
-      return [];
+    if (selected && !roomOK(selected,ctx.room)) {
+      const variants=messages.slice(0,messages.indexOf(selected)+1);
+      insist(selected===first || (first.parentTurnId && variants.every(m=>
+        m.role==='assistant' && m.parentTurnId===first.parentTurnId)),
+        '선택된 답변이 최신 대화와 다릅니다. 새로고침 후 확인해 주세요.');
+      if (selected.role!=='assistant' || selected.isDeleted || selected.error || hasNote(ctx.input)) {
+        for (const p of ctx.parts) p.note='첫 입력에 참고문을 추가하지 않았습니다.';
+        return [];
+      }
+      const composer=document.querySelector('.__chat_input_textarea');
+      const max=Number(composer?.getAttribute('maxlength'));
+      const space=Math.min(EDIT_CAP,max>0?max:EDIT_CAP)-ctx.input.length;
+      if (space<=0) {
+        for (const p of ctx.parts) p.note='첫 입력 공간 부족으로 주입 생략';
+        return [];
+      }
+      let tail='';
+      if (wiki?.full) {
+        const all=wiki.pick(space);
+        if (all.extra.length<=space) {
+          wiki.result=all;
+          if (ooc) ooc.result=ooc.pick(space-all.extra.length);
+          tail=all.extra+(ooc?.result.extra||'');
+        } else {
+          wiki.note='분기 첫 입력 공간에 맞춰 이번만 위키 자동선별';
+          tail=autoTail(wiki,ooc,space,true);
+        }
+      } else tail=autoTail(wiki,ooc,space,true);
+      return tail?[{id:null,before:ctx.input,tail}]:[];
     }
     const top=roleOK(first)?selectReplies(messages,ctx.prev,ctx.room)[0]:null;
     if (!top) {
@@ -1089,7 +1195,6 @@
     }
     insist(!hasNote(top.content),'이전 참고문이 남아 있습니다. 먼저 원문을 확인해 주세요.');
     const space=Math.max(0,EDIT_CAP-top.content.length);
-    const blank=()=>({extra:'',chosen:[]});
     if (wiki?.full) {
       const result=wiki.full(messages,ctx.prev);
       wiki.result=result.prepared;
@@ -1100,7 +1205,13 @@
       }
       return result.items;
     }
-    const getW=n=>wiki?wiki.pick(Math.max(0,n)):blank();
+    const tail=autoTail(wiki,ooc,space,false);
+    return tail?[{id:top._id,before:top.content,tail}]:[];
+  }
+  function autoTail(wiki,ooc,space,firstTurn) {
+    const blank=()=>({extra:'',chosen:[]});
+    const getW=n=>!wiki?blank():firstTurn && wiki.full
+      ? (wiki.firstPick?.(Math.max(0,n))||blank()) : wiki.pick(Math.max(0,n));
     const getO=n=>ooc?ooc.pick(Math.max(0,n)):blank();
     let w=getW(space),o=getO(space);
     if (w.extra.length+o.extra.length>space) {
@@ -1130,14 +1241,13 @@
     }
     if (wiki) {
       if (!w.extra && getW(EDIT_CAP).extra) {
-        insist(o.extra,'직전 답변에 참고 지침과 위키를 넣을 공간이 부족합니다.');
+        insist(firstTurn || o.extra,'직전 답변에 참고 지침과 위키를 넣을 공간이 부족합니다.');
         wiki.note='공간 부족으로 위키 생략';
       }
       wiki.result=w;
     }
     if (ooc) ooc.result=o;
-    const tail=w.extra+o.extra;
-    return tail?[{id:top._id,before:top.content,tail}]:[];
+    return w.extra+o.extra;
   }
   function dispatch(ctx) {
     const {room,parts,forward,prev}=ctx;
@@ -1191,43 +1301,57 @@
           }
           return;
         }
-        const record={v:4,token:crypto.randomUUID(),story:room.story,chat:room.chat,items,at:Date.now()};
+        const input=items[0].id===null;
+        const record={v:input?5:4,token:crypto.randomUUID(),story:room.story,chat:room.chat,items,at:Date.now()};
+        if (input) {
+          record.prior=messages.map(m=>m._id);
+          record.anchors=[messages[0]._id,prev].filter(Boolean);
+        }
         assertJournal(record,room);
         await journalOp(room,0,'add',record);
         const touched=new Set();
-        let invoked=false,summary='',bad=false,uncertain=null;
+        let invoked=false,rejected=false,answered=false,summary='',bad=false,uncertain=null;
         try {
           assertActive(ctx);
           displayOriginal(record);
-          for (const row of items) {
-            const fresh=await api.one(row.id);
-            insist(roleOK(fresh) && fresh.content===row.before,'전송 전에 답변이 바뀌었습니다.');
-            assertActive(ctx);
-            touched.add(row.id);
-            try {await api.edit(row.id,row.before+row.tail);}
-            catch(e) {
-              const status=e?.response?.status;
-              if (!status || status>=500 || status===408) uncertain=row.id;
-              throw e;
+          if (input) {
+            const latest=await api.list();
+            const anchor=latest.find(m=>m._id===(prev||record.anchors[0]));
+            insist(latest[0]?._id===record.anchors[0] && anchor?.role==='assistant' && !roomOK(anchor,room),
+              '분기 첫 입력 전에 최신 답변이 바뀌었습니다.');
+          } else {
+            for (const row of items) {
+              const fresh=await api.one(row.id);
+              insist(roleOK(fresh) && fresh.content===row.before,'전송 전에 답변이 바뀌었습니다.');
+              assertActive(ctx);
+              touched.add(row.id);
+              try {await api.edit(row.id,row.before+row.tail);}
+              catch(e) {
+                const status=e?.response?.status;
+                if (!status || status>=500 || status===408) uncertain=row.id;
+                throw e;
+              }
             }
+            await verifyAfter(api,messages,items);
           }
-          await verifyAfter(api,messages,items);
           assertActive(ctx);
           for (const p of parts) if (p.result) p.publish(p.result);
-          const count=(used.length===2?'공동 주입':'임시 주입')+' · '+items.length+'개 답변 · '+
+          const count=(used.length===2?'공동 주입':'임시 주입')+' · '+
+            (input?'분기 첫 입력':items.length+'개 답변')+' · '+
             fmt(items.reduce((n,item)=>n+size(item.tail),0))+'자';
           reportAll(count+' · 응답 대기');
           invoked=true;
-          const ack=await bounded(forward(),40000,'전송 확인 시간 초과');
+          const ack=await bounded(forward(input?items[0].tail:''),40000,'전송 확인 시간 초과');
           settle(ack);
           bad=!!ack?.error || ack?.success===false || ack?.ok===false;
-          if (bad) summary='크랙 전송 거절';
+          if (bad) {rejected=true;summary='크랙 전송 거절';}
           else {
             const controller=new AbortController();
             activeJobs.set(room.chat,controller);
             syncWork(room,true);
             const status=await waitReply(api,messages,controller.signal,room);
-            bad=status!=='새 답변 확인';
+            answered=status==='새 답변 확인';
+            bad=!answered;
             summary=count+' · '+status;
           }
         } catch(e) {
@@ -1240,8 +1364,13 @@
           try {
             activeJobs.set(room.chat,true);
             syncWork(room,true);
-            await restoreVerified(api,record,touched,uncertain);
-            if (touched.size) summary+=' · 원문 복원 완료';
+            if (input) {
+              if (!invoked) await clearJournal(record);
+              else if (await restoreInput(api,record,{rejected,answered})) summary+=' · 첫 입력 원문 복원 완료';
+            } else {
+              await restoreVerified(api,record,touched,uncertain);
+              if (touched.size) summary+=' · 원문 복원 완료';
+            }
           } catch(e) {
             bad=true;
             summary+=' · 복원 대기 · '+failure(e);
@@ -1292,7 +1421,7 @@
   async function repairAction(action) {
     const s=state, room=s.room;
     if (!s.recover || !room?.chat || s.working || activeJobs.has(room.chat)) return;
-    if (action==='discard' && !confirm('크랙에서 직접 답변을 확인하셨나요? 이 브라우저의 원문 복구 기록만 지웁니다. 크랙에 남은 수정은 그대로 유지됩니다.')) return;
+    if (action==='discard' && !confirm('크랙에서 직접 메시지 원문을 확인하셨나요? 이 브라우저의 원문 복구 기록만 지웁니다. 크랙에 남은 수정은 그대로 유지됩니다.')) return;
     activeJobs.set(room.chat,true);
     syncWork(room,true);
     forClients('pause',room);
@@ -1306,7 +1435,7 @@
           const api=channel(room);
           await api.list(1);
           if (!isHere(s)) return;
-          $('backupText').textContent=record.items.map(row=>'〔답변 끝자리 '+row.id.slice(-6)+'〕\n'+row.before).join('\n\n');
+          $('backupText').textContent=record.items.map(row=>(record.v===5?'〔분기 첫 입력〕':'〔답변 끝자리 '+row.id.slice(-6)+'〕')+'\n'+row.before).join('\n\n');
           $('backupText').hidden=false;
           $('backupText').scrollTop=0;
           return;
@@ -1520,7 +1649,7 @@
 
   const host=document.createElement('div');
   host.id=PANEL_ID;
-  host.dataset.oocVersion='2.3.3';
+  host.dataset.oocVersion='2.3.4';
   const root=host.attachShadow({mode:'closed'});
   const $=id=>root.getElementById(id);
   const items=sel=>Array.from(root.querySelectorAll(sel));
@@ -2145,7 +2274,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         </select></div>
        <small id="aiSaved" role="status" aria-live="polite"></small>
       </fieldset>
-      <div class="spread labSection" id="aiSummaryHead"><span class="rmLabel"><h3>API 요약</h3><button type="button" class="rmInfo" id="aiScopeInfo" aria-label="API 요약 전송 범위 도움말" aria-describedby="aiScopeDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><span class="labPill">v2.3.3</span></div>
+      <div class="spread labSection" id="aiSummaryHead"><span class="rmLabel"><h3>API 요약</h3><button type="button" class="rmInfo" id="aiScopeInfo" aria-label="API 요약 전송 범위 도움말" aria-describedby="aiScopeDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><span class="labPill">v2.3.4</span></div>
       <div class="labBox" aria-live="polite"><div class="spread"><strong id="aiStatus">알림 대기 중</strong><small id="aiModeText"></small></div><small id="aiReport"></small></div>
       <details id="aiDiag" hidden>
        <summary>마지막 Gemini 오류</summary>
@@ -2234,7 +2363,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       <div id="formFoot" class="row" hidden><button id="cancel">취소</button><button id="save" class="primary">형식 저장</button></div>
       <small id="busyHint" hidden></small>
     </footer>
-  <div id="rmBubble" role="tooltip" hidden aria-hidden="true"></div></aside><div hidden><span id="aiGeminiCapDesc" hidden>추론과 최종 답변이 함께 쓰는 토큰 한도입니다. 이 방의 모델별로 저장됩니다. 한도를 높이면 사용량과 비용이 늘 수 있습니다.</span><span id="aiScopeDesc" hidden>단기 기억은 대상 로그와 지침으로 작성합니다. 관계도와 목표에는 기존 관계도, 지난 단기 기억과 최근 장기 기억 최대 10개가 함께 전달됩니다. 이번 단기 기억 원문과 기존 목표는 보내지 않습니다.</span><span id="aiCountDesc" hidden>최근 5턴을 뺀 실제 요약 분량입니다. 숫자를 바꾸고 Enter를 누르거나 칸을 벗어나면 적용되며 새 턴마다 늘어납니다. 처음부터 선택하면 시작 상황(0턴)도 포함합니다. 카운트 초기화 또는 0 입력 시 지금까지의 대화를 건너뛰고 다음 턴부터 셉니다. 대화와 기억은 삭제하지 않습니다.</span><span id="aiExplain" hidden></span><span id="aiCostDesc" hidden>기본 1회로 요약하고, 교정할 카드가 있으면 모아 한 번 더 요청합니다. 연결 테스트는 가상 예시만 보냅니다. 외부 요청과 연결 테스트 모두 비용이 발생할 수 있습니다.</span><span id="aiReasonNote" hidden></span><span id="aiKeyNote" hidden>키와 선택한 모델은 제공사별로 Tampermonkey에 저장되며 다른 방에서도 쓸 수 있습니다.</span><span id="aiModelNote" hidden></span><span id="aiEpochDesc" hidden>자유롭게 입력하세요. ‘925년’은 빠진 연도만 보충합니다. ‘1일차=6월 12일’이면 2일차는 6월 13일입니다. 실제 장면의 날짜를 우선하며, 비워 둘 수도 있습니다.</span><span id="aiExportRulesDesc" hidden>저장 전 수정 사항을 포함한 지침 전문을 TXT 파일로 내려받습니다. 대화 로그와 API 키는 포함하지 않습니다. 이 방에 적용하려면 지침 저장을 누르세요.</span><span id="aiSaveRulesDesc" hidden>편집한 지침과 작품 속 기준 시점을 이 방에 저장합니다. 다음 요약부터 적용됩니다. 닫아도 같은 방에서는 작성 중인 내용이 유지됩니다. 새로고침하거나 다른 방으로 이동하면 저장 전 수정 사항은 사라집니다.</span><span id="aiBackupDesc" hidden>교체 전 원본 한 회분을 이 방에 보관합니다. 다음 메시지를 보내기 전에만 원복할 수 있습니다.</span><span id="autoSelectDesc" hidden>이번 입력을 우선합니다. 관련 기억이 없거나 OOC를 직접 넣으면 자동 주입을 건너뜁니다. 일반 메시지를 전송할 때만 작동하며, 선별 설정은 이 브라우저에 방별로 저장됩니다.</span><span id="limitDesc" hidden>최대 개수를 직접 입력할 수 있습니다.</span><span id="recentDesc" hidden>0~20개 · 0이면 이번 입력만 사용</span><span id="budgetDesc" hidden>300~8,000자 · 지침 포함</span><span id="ruleDesc" hidden>이 방에서 자동으로 넣는 기억 앞에만 붙습니다. 기본 지침을 선택해도 내 지침은 남습니다. 변경 사항은 저장 후 적용됩니다.</span><span id="restoreDesc" hidden>선별한 기억을 오래된 순으로 직전 AI 답변에 임시로 붙입니다. 남은 공간에 맞는 온전한 기억만 사용하고 새 답변이 오면 원문을 복원합니다. 전송 중에는 복구용 원문을 기기에 보관하며 다른 탭에 임시 문구가 보이거나 수정 표시가 남을 수 있습니다.</span><span id="previewDesc" hidden>비워 두면 채팅 입력창의 내용을 사용합니다. 시험 입력은 전송되지 않습니다. 실제 전송량은 남은 공간에 따라 달라질 수 있습니다.</span><span id="manualDesc" hidden>전체 선택은 모든 페이지에 적용됩니다. 검색 중에는 검색 결과만 추가로 선택합니다. 선택 해제는 검색 밖의 선택도 지웁니다. 선택한 기억은 오래된 순으로 입력창에 붙습니다. 미리보기에서 삽입 내용을 확인할 수 있습니다.</span><span id="formatDesc" hidden>수동 삽입과 자동 주입에 함께 적용됩니다. 앞뒤 공백과 줄바꿈은 그대로 유지됩니다.</span><span id="flattenDesc" hidden>제목과 본문을 한 줄로 이어 붙입니다.</span><span id="themeDesc" hidden>꾸미기 설정은 이 브라우저에 자동 저장됩니다. 크랙 채팅 화면의 스타일은 그대로 유지됩니다.</span><span id="sideDesc" hidden>넓은 화면에서는 왼쪽 또는 오른쪽에 표시합니다. 좁은 화면에서는 아래쪽에 표시합니다.</span></div>
+  <div id="rmBubble" role="tooltip" hidden aria-hidden="true"></div></aside><div hidden><span id="aiGeminiCapDesc" hidden>추론과 최종 답변이 함께 쓰는 토큰 한도입니다. 이 방의 모델별로 저장됩니다. 한도를 높이면 사용량과 비용이 늘 수 있습니다.</span><span id="aiScopeDesc" hidden>단기 기억은 대상 로그와 지침으로 작성합니다. 관계도와 목표에는 기존 관계도, 지난 단기 기억과 최근 장기 기억 최대 10개가 함께 전달됩니다. 이번 단기 기억 원문과 기존 목표는 보내지 않습니다.</span><span id="aiCountDesc" hidden>최근 5턴을 뺀 실제 요약 분량입니다. 숫자를 바꾸고 Enter를 누르거나 칸을 벗어나면 적용되며 새 턴마다 늘어납니다. 처음부터 선택하면 시작 상황(0턴)도 포함합니다. 카운트 초기화 또는 0 입력 시 지금까지의 대화를 건너뛰고 다음 턴부터 셉니다. 대화와 기억은 삭제하지 않습니다.</span><span id="aiExplain" hidden></span><span id="aiCostDesc" hidden>기본 1회로 요약하고, 교정할 카드가 있으면 모아 한 번 더 요청합니다. 연결 테스트는 가상 예시만 보냅니다. 외부 요청과 연결 테스트 모두 비용이 발생할 수 있습니다.</span><span id="aiReasonNote" hidden></span><span id="aiKeyNote" hidden>키와 선택한 모델은 제공사별로 Tampermonkey에 저장되며 다른 방에서도 쓸 수 있습니다.</span><span id="aiModelNote" hidden></span><span id="aiEpochDesc" hidden>자유롭게 입력하세요. ‘925년’은 빠진 연도만 보충합니다. ‘1일차=6월 12일’이면 2일차는 6월 13일입니다. 실제 장면의 날짜를 우선하며, 비워 둘 수도 있습니다.</span><span id="aiExportRulesDesc" hidden>저장 전 수정 사항을 포함한 지침 전문을 TXT 파일로 내려받습니다. 대화 로그와 API 키는 포함하지 않습니다. 이 방에 적용하려면 지침 저장을 누르세요.</span><span id="aiSaveRulesDesc" hidden>편집한 지침과 작품 속 기준 시점을 이 방에 저장합니다. 다음 요약부터 적용됩니다. 닫아도 같은 방에서는 작성 중인 내용이 유지됩니다. 새로고침하거나 다른 방으로 이동하면 저장 전 수정 사항은 사라집니다.</span><span id="aiBackupDesc" hidden>교체 전 원본 한 회분을 이 방에 보관합니다. 다음 메시지를 보내기 전에만 원복할 수 있습니다.</span><span id="autoSelectDesc" hidden>이번 입력을 우선합니다. 관련 기억이 없거나 OOC를 직접 넣으면 자동 주입을 건너뜁니다. 일반 메시지를 전송할 때만 작동하며, 선별 설정은 이 브라우저에 방별로 저장됩니다.</span><span id="limitDesc" hidden>최대 개수를 직접 입력할 수 있습니다.</span><span id="recentDesc" hidden>0~20개 · 0이면 이번 입력만 사용</span><span id="budgetDesc" hidden>300~8,000자 · 지침 포함</span><span id="ruleDesc" hidden>이 방에서 자동으로 넣는 기억 앞에만 붙습니다. 기본 지침을 선택해도 내 지침은 남습니다. 변경 사항은 저장 후 적용됩니다.</span><span id="restoreDesc" hidden>선별한 기억을 직전 AI 답변이나 분기 첫 입력에 임시로 붙입니다. 남은 공간에 맞는 온전한 기억만 사용하고 새 답변이 오면 원문을 복원합니다. 전송 중에는 복구용 원문을 기기에 보관하며 다른 탭에 임시 문구가 보이거나 수정 표시가 남을 수 있습니다.</span><span id="previewDesc" hidden>비워 두면 채팅 입력창의 내용을 사용합니다. 시험 입력은 전송되지 않습니다. 실제 전송량은 남은 공간에 따라 달라질 수 있습니다.</span><span id="manualDesc" hidden>전체 선택은 모든 페이지에 적용됩니다. 검색 중에는 검색 결과만 추가로 선택합니다. 선택 해제는 검색 밖의 선택도 지웁니다. 선택한 기억은 오래된 순으로 입력창에 붙습니다. 미리보기에서 삽입 내용을 확인할 수 있습니다.</span><span id="formatDesc" hidden>수동 삽입과 자동 주입에 함께 적용됩니다. 앞뒤 공백과 줄바꿈은 그대로 유지됩니다.</span><span id="flattenDesc" hidden>제목과 본문을 한 줄로 이어 붙입니다.</span><span id="themeDesc" hidden>꾸미기 설정은 이 브라우저에 자동 저장됩니다. 크랙 채팅 화면의 스타일은 그대로 유지됩니다.</span><span id="sideDesc" hidden>넓은 화면에서는 왼쪽 또는 오른쪽에 표시합니다. 좁은 화면에서는 아래쪽에 표시합니다.</span></div>
   <dialog id="globalDialog" aria-modal="true" aria-labelledby="globalTitle" aria-describedby="globalHint">
    <div class="gTop">
     <div class="row"><span class="gMark">${icon('settings',22)}</span><h2 id="globalTitle" class="wide">전체 기본 설정</h2>
@@ -2248,7 +2377,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
    </div>
    <div id="gScroll">
     <div data-global-pane="auto">
-     <label class="pref" for="gArmed"><span>장기기억 자동 주입<small>전송할 때 직전 답변에 기억을 임시로 붙였다가 복원합니다.</small></span><input type="checkbox" class="toggle" id="gArmed"></label>
+     <label class="pref" for="gArmed"><span>장기기억 자동 주입<small>직전 AI 답변이나 분기 첫 입력에 기억을 임시로 붙였다가 복원합니다.</small></span><input type="checkbox" class="toggle" id="gArmed"></label>
      <div class="gNumbers">
       <label for="gLimit">자동 선택 개수<input id="gLimit" type="number" inputmode="numeric" min="1" max="9007199254740991" step="1" required><small>1개 이상</small></label>
       <label for="gRecent">최근 대화 참조<input id="gRecent" type="number" inputmode="numeric" min="0" max="20" step="1" required><small>0~20개</small></label>
@@ -2588,7 +2717,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     badge.hidden=!(held||s.recover||on||waiting);
     badge.style.background=held||waiting?'#3389ff':s.recover?'#ef8d02':'#13b674';
     memoryLab.scopeStatus();
-    $('room').textContent='v2.3.3  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
+    $('room').textContent='v2.3.4  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
     $('recovery').hidden=!s.recover;
     $('loading').textContent=s.task&&!held?'장기기억을 읽고 있습니다'+(s.task.progress?' · '+fmt(s.task.progress)+'개':'…'):'';
     $('error').textContent=s.err;
@@ -2618,7 +2747,8 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     $('notice').textContent=held?'복원이 끝날 때까지 이 탭을 유지하세요.':s.recover?'상단의 원문 복원 기능을 먼저 사용하세요.':
       s.checked&&!s.storageOK?'원문 복구용 저장소가 필요합니다.':!s.task&&s.index&&!s.index.n?'이 방에는 주입할 장기기억이 없습니다.':
       '';
-    $('restoreDesc').textContent=combined(s)?'위키 인덱스 1.2.0 이상과 함께 주입하고 복원합니다. 위키와 원문을 합쳐 8,000자까지 사용합니다. 전송 중에는 이 기기에 복구용 원문을 보관합니다. 복원 전에 탭을 닫으면 참고문이 남을 수 있습니다.':'선별한 기억은 오래된 순으로 직전 AI 답변에 임시로 붙입니다. 남은 공간에 맞는 온전한 기억만 사용하며 새 답변이 오면 원문을 복원합니다. 복구용 원문은 기기에 보관합니다. 다른 탭에서 임시 문구가 보일 수 있으며 복원 전에 탭을 닫으면 참고문이 남을 수 있습니다.';
+    $('restoreDesc').textContent=(combined(s)?'위키와 장기기억을 함께 주입합니다. ':'온전히 들어가는 기억만 오래된 순으로 주입합니다. ')+
+      '직전 AI 답변이 원래 방 소속이면 새 방의 첫 입력에 자료를 붙입니다. 새 답변이 오면 원문을 복원합니다. 복구용 원문은 기기에 보관합니다. 복원 전에 탭을 닫으면 자료가 남을 수 있습니다.';
     $('buttonLabel').textContent=held?'답변 처리 중':s.recover?'복원 대기':on?'자동 주입 켜짐':'';
     drawRule(s);
     $('previous').disabled=!s.last;
@@ -2704,9 +2834,10 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
           const api=channel(s.room), replies=await api.list();
           if (!isHere(s)||seq!==s.seq) return;
           const history=await historyFor(s,api,replies,null);
-          const top=roomOK(replies[0],s.room)?replies[0]:null;
+          const inherited=replies[0]?.role==='assistant'&&!roomOK(replies[0],s.room);
+          const top=inherited?null:replies[0];
           context={history,cap:roleOK(top)?EDIT_CAP-top.content.length:EDIT_CAP,
-            hint:'최근 대화 '+history.length+'개 참조'+(roleOK(top)?' · 남은 공간 '+fmt(Math.max(0,EDIT_CAP-top.content.length))+'자':' · 직전 답변 편집 불가, 시험용 결과')};
+            hint:'최근 대화 '+history.length+'개 참조'+(inherited?' · 분기 첫 입력에 임시 주입':roleOK(top)?' · 남은 공간 '+fmt(Math.max(0,EDIT_CAP-top.content.length))+'자':' · 직전 답변 편집 불가, 시험용 결과')};
         }
       } catch { /* A preview never changes chat data. Input-only preview remains available. */ }
       if (!isHere(s)||seq!==s.seq) return;
@@ -3107,7 +3238,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     function showDiagnostic(d){
       const count=n=>Number.isSafeInteger(n)?String(n):'미제공';
       const tokens='토큰 · 입력 '+count(d.promptTokens)+' / 추론 '+count(d.thinkingTokens)+' / 답변 '+count(d.outputTokens)+' / 전체 '+count(d.totalTokens);
-      const lines=['RE-Member v2.3.3 · Gemini · '+d.stage+' · '+d.code,
+      const lines=['RE-Member v2.3.4 · Gemini · '+d.stage+' · '+d.code,
         '모델 '+d.model+' · 추론 '+(d.reasoning==='default'?'모델 기본값':d.reasoning),
         'HTTP '+(d.http||'응답 없음')+(d.service?' · '+d.service:'')+' · '+(d.ms==null?'시간 미확인':(d.ms/1000).toFixed(1)+'초'),
         '요청 슬롯 '+d.slots+'개 · 출력 한도 '+count(d.limit)];
@@ -4044,7 +4175,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const text=fullInstructions($('aiInstructions').value);
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/plain;charset=utf-8'}));
-      a.download='Crack-RE-Member-Instructions-2.3.3.txt';
+      a.download='Crack-RE-Member-Instructions-2.3.4.txt';
       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);
     });
     $('aiClear').onclick=action(x=>{
@@ -5176,7 +5307,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         const {injection,api,prefs,managed,changedKey}=readDefaultForm();
         const old=apiDefaults(edit.base);
         const warnings=[];
-        if(injection.armed&&!edit.base.injection?.armed)warnings.push('전체 기본값을 따르는 방에서 전송 시 직전 답변에 장기기억을 임시로 붙였다가 복원합니다.');
+        if(injection.armed&&!edit.base.injection?.armed)warnings.push('전체 기본값을 따르는 방에서 직전 AI 답변이나 분기 첫 입력에 장기기억을 임시로 붙였다가 복원합니다.');
         if(api.mode!=='watch'&&(!same(api,old)||changedKey))warnings.push('전체 기본값을 따르는 방의 실행 방식을 ‘'+modes[api.mode]+'’로 설정합니다. 현재 알림부터 대화와 기억이 외부 API에 전송되고 비용이 발생할 수 있습니다.'+(api.mode==='apply'?' 검증을 통과한 결과로 크랙 기억을 자동 교체합니다.':''));
         if(changedKey)warnings.push('이 제공사를 사용하는 모든 방에 API 키를 적용합니다. 대기 중인 자동 요약이 실행될 수 있습니다.');
         if(warnings.length&&!confirm(warnings.join('\n\n')+'\n\n저장할까요?'))return;
