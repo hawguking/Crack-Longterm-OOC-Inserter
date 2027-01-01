@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Crack RE-Member
 // @namespace    https://github.com/hawguking/Crack-Longterm-OOC-Inserter
-// @version      2.3.2
+// @version      2.3.3
 // @description  장기기억 주입과 API 요약의 전체 기본값 및 채팅방별 설정을 지원합니다. 단기 기억·관계도·목표를 검토하고 교체할 수 있습니다.
 // @author       Hawguking
 // @homepageURL  https://github.com/hawguking/Crack-Longterm-OOC-Inserter
@@ -351,10 +351,6 @@
     };
   }
   let state=freshState(current());
-  function fieldsMatch(item,room) {
-    return (!item.chatId||item.chatId===room.chat) && (!item.episodeId||item.episodeId===room.chat) &&
-      (!room.story||!item.storyId||item.storyId===room.story);
-  }
   async function memoryPage(s,cursor,signal) {
     const token=getCookie('access_token'),wrtnId=getCookie('__w_id');
     insist(token,'크랙에 로그인한 후 다시 불러와 주세요.');
@@ -375,7 +371,7 @@
       const box=await result.json(), data=box?.data??box;
       const list=data?.summaries??data?.items??data;
       insist(!box?.error && box?.success!==false && Array.isArray(list),'장기기억 응답 형식을 확인하지 못했습니다.');
-      insist(fieldsMatch(data,s.room) && list.every(x=>x && fieldsMatch(x,s.room)),'다른 채팅방의 기억이 포함되어 불러오기를 중단했습니다.');
+      insist(pageMatches(box,s.room) && pageMatches(data,s.room) && list.every(x=>readableRow(x,s.room)),'다른 채팅방의 기억이 포함되어 불러오기를 중단했습니다.');
       const rows=[];
       for (const item of list) {
         if (item.type==='shortTerm'||item.isDeleted) continue;
@@ -664,8 +660,27 @@
     !m.isDeleted && m.isEditable!==false && m.canEdit!==false && !m.isPrologue &&
     typeof m.content==='string' && !!m.content.trim();
   const messageIdOK=id=>validId(id) || (typeof id==='string' && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id));
-  const roomOK=(m,room)=>m && messageIdOK(m._id) && (m.chatId==null || m.chatId===room.chat) &&
-    (!room.story || !m.storyId || m.storyId===room.story);
+  // A branch list is scoped by its request URL and response envelope. Individual
+  // rows can retain an ancestor's chatId or episodeId. Never use these as routes.
+  const sameStory=(row,room)=>!room.story || !row.storyId || row.storyId===room.story;
+  function fieldsMatch(row,room) {
+    return !!row && sameStory(row,room) && (row.chatId==null || row.chatId===room.chat) &&
+      (row.episodeId==null || row.episodeId===room.chat);
+  }
+  function pageMatches(data,room) {
+    return fieldsMatch(data,room) && [data.chat?._id,data.chat?.id,data.chatroom?._id,
+      data.episode?._id,data.episode?.id].every(id=>id==null || id===room.chat) &&
+      (!room.story || !data.story?._id || data.story._id===room.story);
+  }
+  function readableRow(row,room) {
+    if (!row || typeof row!=='object' || !sameStory(row,room)) return false;
+    const sourceOK=id=>id==null || id===room.chat || messageIdOK(id);
+    return sourceOK(row.chatId) && sourceOK(row.episodeId);
+  }
+  const messagePageOK=(data,room)=>pageMatches(data,room) && Array.isArray(data.messages) &&
+    data.messages.every(m=>readableRow(m,room) && messageIdOK(m._id));
+  // Mutation, verification and recovery always use the strict room check.
+  const roomOK=(m,room)=>fieldsMatch(m,room) && messageIdOK(m._id);
   const isHere=s=>s===state && s.room?.path===current()?.path;
   const ReplyError=joint.ReplyError ||= class ReplyError extends Error {};
   function insist(condition,reason) { if (!condition) throw new ReplyError(reason); }
@@ -756,7 +771,8 @@
       const fn=origFns.get(op)?.fn || op.fetcher;
       const box=unbox(await bounded(Reflect.apply(fn,op,[arg]),20000,'답변 조회 또는 수정 시간 초과'));
       insist(!box?.error && (!box?.result || box.result==='SUCCESS') && box?.success!==false,'크랙에서 답변 처리를 거절했습니다.');
-      return box?.data;
+      insist(pageMatches(box,room),'요청한 채팅방과 응답이 다릅니다.');
+      return box.data;
     }
     function single(op,id) {
       const args={chatId,messageId:id};
@@ -764,12 +780,13 @@
       return args;
     }
     return {
+      room,
       async list(limit=20,previousPageData=null) {
         // Match the website's newest-first history, including regenerated variants.
         const path=api.list.getKey({chatId,limit,previousPageData});
         insist(path?.split('?')[0]===prefix,'채팅방 주소가 일치하지 않습니다.');
         const data=await call(api.list,path);
-        insist(Array.isArray(data?.messages) && data.messages.every(m=>roomOK(m,room)),'다른 방이거나 확인할 수 없는 대화가 있습니다.');
+        insist(messagePageOK(data,room),'현재 방의 대화 목록 또는 작품 정보를 확인할 수 없습니다.');
         const page=data.messages.slice();
         Object.defineProperty(page,'cursor',{value:data.nextCursor});
         return page;
@@ -777,7 +794,7 @@
       async one(id) {
         const data=await call(api.one,single(api.one,id));
         const m=data?.message?._id?data.message:data;
-        insist(roomOK(m,room) && m._id===id && m.role==='assistant' && typeof m.content==='string',
+        insist(pageMatches(data,room) && roomOK(m,room) && m._id===id && m.role==='assistant' && typeof m.content==='string',
           '원래 AI 답변을 확인하지 못했습니다.');
         return m;
       },
@@ -828,7 +845,7 @@
     return result;
   }
 
-  function selectReplies(messages,prevId) {
+  function selectReplies(messages,prevId,room) {
     const first=messages[0];
     insist(roleOK(first),'직전 AI 답변이 없거나 편집할 수 없습니다.');
     let start=0;
@@ -839,6 +856,7 @@
         '선택된 답변이 최신 대화와 다릅니다. 새로고침 후 확인해 주세요.');
     }
     const top=messages[start], replies=[top];
+    insist(roomOK(top,room),'선택한 답변이 이 방의 답변이 아닙니다.');
     // Beyond the chosen reply, use only unambiguous, consecutive turns.
     let i=start+1;
     while (i<messages.length && top.parentTurnId && messages[i].role==='assistant' &&
@@ -846,7 +864,7 @@
     while (i<messages.length-1 && replies.length<MAX_REPLIES) {
       if (messages[i++].role!=='user') break;
       const m=messages[i++];
-      if (!roleOK(m) || messages[i]?.role==='assistant' || m.reroll ||
+      if (!roomOK(m,room) || !roleOK(m) || messages[i]?.role==='assistant' || m.reroll ||
           (m.parentTurnId && replies.some(t=>t.parentTurnId===m.parentTurnId))) break;
       replies.push(m);
     }
@@ -876,7 +894,7 @@
     const fresh=await api.list();
     insist(fresh[0]?._id===messages[0]?._id,'최근 대화가 바뀌었습니다.');
     for (const row of items) {
-      const m=fresh.find(t=>t._id===row.id);
+      const m=fresh.find(t=>t._id===row.id && roomOK(t,api.room));
       insist(roleOK(m) && m.content===row.before+row.tail,'추가한 참고문이 정확히 저장되지 않았습니다.');
     }
   }
@@ -911,7 +929,7 @@
       try {
         const [latest]=await api.list(3);
         fails=0;
-        if (!latest || known.has(latest._id) || latest.role!=='assistant') continue;
+        if (!roomOK(latest,room) || known.has(latest._id) || latest.role!=='assistant') continue;
         if (latest.error || ['error','timeout','failed'].includes(latest.status)) return '응답 오류';
         if (!latest.isDeleted && typeof latest.content==='string' && latest.content.trim() &&
             (latest.status==null || ['end','completed','complete','done','success'].includes(latest.status))) return '새 답변 확인';
@@ -1053,7 +1071,17 @@
   // and lend unused capacity back. A memory is never cut mid-entry.
   function allocate(ctx,messages) {
     const wiki=ctx.parts.find(p=>p.id==='wiki'),ooc=ctx.parts.find(p=>p.id==='ooc');
-    const top=roleOK(messages[0])?selectReplies(messages,ctx.prev)[0]:null;
+    // An inherited reply may be visible even before the first local answer.
+    // Leave it untouched, including when marked editable. Never pick an older
+    // answer or append hidden reference material to the user's own message.
+    const first=messages[0];
+    const selected=ctx.prev?messages.find(m=>m._id===ctx.prev):first;
+    if (selected && !roomOK(selected,ctx.room) && (selected===first ||
+        (first.parentTurnId && selected.parentTurnId===first.parentTurnId && selected.role==='assistant'))) {
+      for (const p of ctx.parts) p.note='분기 전 답변 보호 · 새 방의 답변이 생기면 자동 주입 재개';
+      return [];
+    }
+    const top=roleOK(first)?selectReplies(messages,ctx.prev,ctx.room)[0]:null;
     if (!top) {
       if (wiki?.pick(EDIT_CAP).extra) throw new ReplyError('직전 AI 답변이 없거나 편집할 수 없습니다.');
       for (const p of ctx.parts) p.note='편집 가능한 직전 답변이 없습니다.';
@@ -1492,7 +1520,7 @@
 
   const host=document.createElement('div');
   host.id=PANEL_ID;
-  host.dataset.oocVersion='2.3.2';
+  host.dataset.oocVersion='2.3.3';
   const root=host.attachShadow({mode:'closed'});
   const $=id=>root.getElementById(id);
   const items=sel=>Array.from(root.querySelectorAll(sel));
@@ -2117,7 +2145,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         </select></div>
        <small id="aiSaved" role="status" aria-live="polite"></small>
       </fieldset>
-      <div class="spread labSection" id="aiSummaryHead"><span class="rmLabel"><h3>API 요약</h3><button type="button" class="rmInfo" id="aiScopeInfo" aria-label="API 요약 전송 범위 도움말" aria-describedby="aiScopeDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><span class="labPill">v2.3.2</span></div>
+      <div class="spread labSection" id="aiSummaryHead"><span class="rmLabel"><h3>API 요약</h3><button type="button" class="rmInfo" id="aiScopeInfo" aria-label="API 요약 전송 범위 도움말" aria-describedby="aiScopeDesc"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.1v4.8M10 6.1v.15" stroke-width="1.85"/></svg></button></span><span class="labPill">v2.3.3</span></div>
       <div class="labBox" aria-live="polite"><div class="spread"><strong id="aiStatus">알림 대기 중</strong><small id="aiModeText"></small></div><small id="aiReport"></small></div>
       <details id="aiDiag" hidden>
        <summary>마지막 Gemini 오류</summary>
@@ -2560,7 +2588,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     badge.hidden=!(held||s.recover||on||waiting);
     badge.style.background=held||waiting?'#3389ff':s.recover?'#ef8d02':'#13b674';
     memoryLab.scopeStatus();
-    $('room').textContent='v2.3.2  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
+    $('room').textContent='v2.3.3  ·  '+(s.index?'장기기억 '+fmt(s.rows.length)+'개':'현재 채팅방');
     $('recovery').hidden=!s.recover;
     $('loading').textContent=s.task&&!held?'장기기억을 읽고 있습니다'+(s.task.progress?' · '+fmt(s.task.progress)+'개':'…'):'';
     $('error').textContent=s.err;
@@ -2676,7 +2704,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
           const api=channel(s.room), replies=await api.list();
           if (!isHere(s)||seq!==s.seq) return;
           const history=await historyFor(s,api,replies,null);
-          const top=replies[0];
+          const top=roomOK(replies[0],s.room)?replies[0]:null;
           context={history,cap:roleOK(top)?EDIT_CAP-top.content.length:EDIT_CAP,
             hint:'최근 대화 '+history.length+'개 참조'+(roleOK(top)?' · 남은 공간 '+fmt(Math.max(0,EDIT_CAP-top.content.length))+'자':' · 직전 답변 편집 불가, 시험용 결과')};
         }
@@ -3017,16 +3045,16 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     const errorText=e=>e instanceof ReplyError?e.message:'예상과 다른 화면 또는 응답입니다. 크랙에서 현재 내용을 확인해 주세요.';
     let ctx=null, timer=0;
     // A client-side route change can precede replacement of the old message DOM.
-    const observedRooms=new Map(),observedNodes=new WeakMap();
+    // The same group ID can reappear in another room after a fork. The old
+    // mounted element is stale, but a newly rendered group may share its ID.
+    const observedNodes=new WeakMap();
     function belongs(x,id){
       if(!messageIdOK(id))return false;
       const node=topGroup();
       if(!node||node.getAttribute('data-message-group-id')!==id)return false;
-      if(observedNodes.has(node)&&observedNodes.get(node)!==x.s.room.chat)return false;
-      observedNodes.set(node,x.s.room.chat);
-      if(observedRooms.has(id))return observedRooms.get(id)===x.s.room.chat;
-      observedRooms.set(id,x.s.room.chat);
-      if(observedRooms.size>120)observedRooms.delete(observedRooms.keys().next().value);
+      const prior=observedNodes.get(node);
+      if(prior&&prior.id===id&&prior.chat!==x.s.room.chat)return false;
+      observedNodes.set(node,{id,chat:x.s.room.chat});
       return true;
     }
     const present=x=>!!x&&x===ctx&&isHere(x.s);
@@ -3079,7 +3107,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     function showDiagnostic(d){
       const count=n=>Number.isSafeInteger(n)?String(n):'미제공';
       const tokens='토큰 · 입력 '+count(d.promptTokens)+' / 추론 '+count(d.thinkingTokens)+' / 답변 '+count(d.outputTokens)+' / 전체 '+count(d.totalTokens);
-      const lines=['RE-Member v2.3.2 · Gemini · '+d.stage+' · '+d.code,
+      const lines=['RE-Member v2.3.3 · Gemini · '+d.stage+' · '+d.code,
         '모델 '+d.model+' · 추론 '+(d.reasoning==='default'?'모델 기본값':d.reasoning),
         'HTTP '+(d.http||'응답 없음')+(d.service?' · '+d.service:'')+' · '+(d.ms==null?'시간 미확인':(d.ms/1000).toFixed(1)+'초'),
         '요청 슬롯 '+d.slots+'개 · 출력 한도 '+count(d.limit)];
@@ -4016,7 +4044,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const text=fullInstructions($('aiInstructions').value);
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/plain;charset=utf-8'}));
-      a.download='Crack-RE-Member-Instructions-2.3.2.txt';
+      a.download='Crack-RE-Member-Instructions-2.3.3.txt';
       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);
     });
     $('aiClear').onclick=action(x=>{
@@ -4079,7 +4107,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         const raw=await res.text(),box=raw?JSON.parse(raw):{};
         ensure(!box?.error&&box?.success!==false&&(!box?.result||box.result==='SUCCESS'||typeof box.result==='object'),'크랙이 작업을 거절했습니다.');
         const data=box?.data??box;
-        ensure(data&&fieldsMatch(data,x.s.room),'다른 방의 응답이 감지되었습니다.');
+        ensure(pageMatches(box,x.s.room)&&pageMatches(data,x.s.room),'다른 방의 응답이 감지되었습니다.');
         return data;
       }catch(e){
         checkRoom(x,signal);
@@ -4090,7 +4118,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     const withCursor=(url,cursor)=>url+(cursor?'&cursor='+encodeURIComponent(cursor):'');
     async function historyPage(x,signal,cursor,limit=50){
       const data=await requestCrack(x,signal,withCursor('/messages?limit='+limit,cursor));
-      ensure(Array.isArray(data.messages)&&data.messages.every(r=>roomOK(r,x.s.room)&&fieldsMatch(r,x.s.room)),'다른 방이거나 확인되지 않은 메시지가 있습니다.');
+      ensure(messagePageOK(data,x.s.room),'현재 방의 대화 목록 또는 작품 정보를 확인할 수 없습니다.');
       return data;
     }
     async function head(j){
@@ -4107,7 +4135,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const path='/summaries?limit=20&type='+type+'&orderBy=newest'+(type==='longTerm'?'&filter=all':'');
       const data=await requestCrack(x,signal,withCursor(path,cursor));
       if(!readOnly&&type!=='longTerm')ensure(canEdit(data),'크랙의 이번 턴 수정 권한이 만료되었습니다.');
-      ensure(Array.isArray(data.summaries)&&data.summaries.every(row=>row&&(!row.type||row.type===type)&&fieldsMatch(row,x.s.room)),'메모리의 채팅방이나 종류가 다릅니다.');
+      ensure(Array.isArray(data.summaries)&&data.summaries.every(row=>readableRow(row,x.s.room)&&(!row.type||row.type===type)),'메모리의 채팅방이나 종류가 다릅니다.');
       return data;
     }
     const cardID=row=>String(row?._id||row?.id||row?.summaryId||row?.summary_id||'');
@@ -4137,7 +4165,9 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
     }
     const writable=r=>!r.isDeleted&&!r.deletedAt&&r.deleted!==true&&
       String(r.createdBy||'').toLowerCase()!=='user'&&r.badge!=='추가'&&canEdit(r);
-    function targetRows(rows){
+    function targetRows(all,room){
+      // Exclude inherited cards before interpreting the site's current-turn badges.
+      const rows=all.filter(r=>fieldsMatch(r,room));
       const marked=rows.filter(r=>generatedCard(r)&&!r.deleted&&(r.isNew===true||r.badge==='N'||r.isCurrentTurn===true));
       const candidates=marked.length?marked:rows.filter(r=>r.isNew!==false);
       return candidates.filter(r=>writable(r)&&r.isCurrentTurn!==false);
@@ -4147,8 +4177,8 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       ensure(typeof summary==='string',groups[k]+' 원문 본문을 읽을 수 없습니다. 원복할 수 있도록 원문을 확인한 뒤 다시 시도하세요.');
       return {title:typeof row.title==='string'?row.title:'',summary};
     }
-    function targets(rows,k){
-      const current=targetRows(rows);
+    function targets(rows,k,room){
+      const current=targetRows(rows,room);
       ensure(k!==2||current.length<=1,'이번 턴에 수정 가능한 목표가 여러 개라 교체 대상을 구분할 수 없습니다.');
       return current.slice().reverse().map((row,i)=>{
         // Existing server data may exceed the current editor limits. Preserve it verbatim.
@@ -4161,7 +4191,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const original={},cards=[];
       for(let k=0;k<types.length;k++){
         const rows=await fetchType(j,k);
-        original[types[k]]=rows;cards.push(...targets(rows,k));
+        original[types[k]]=rows;cards.push(...targets(rows,k,j.x.s.room));
       }
       ensure(cards.length,'이번 턴에 교체할 수 있는 자동 생성 카드가 없습니다.');
       ensure(new Set(cards.map(c=>c.id)).size===cards.length,'중복 카드가 있어 쓰지 않았습니다.');
@@ -4301,9 +4331,9 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         }
       }finally{if(x.meter===ctrl)x.meter=null;}
     }
-    function rawCard(rows,c){
+    function rawCard(rows,c,room){
       const row=rows.find(r=>cardID(r)===c.id);
-      ensure(row&&writable(row)&&row.isCurrentTurn!==false,mismatch);
+      ensure(fieldsMatch(row,room)&&writable(row)&&row.isCurrentTurn!==false,mismatch);
       return originalPair(row,c.kind);
     }
     const pair=(c,after)=>after?{title:c.newTitle,summary:c.after}:{title:c.title,summary:c.before};
@@ -4316,11 +4346,11 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
         // A manual or historical card outside the write set can change independently.
         const selected=cards.filter(v=>v.kind===k);
         if(!restore&&!verify){
-          const live=targetRows(rows);
+          const live=targetRows(rows,j.x.s.room);
           ensure(live.length===selected.length&&selected.every(c=>live.some(r=>cardID(r)===c.id)),mismatch);
         }
         for(const c of selected){
-          const current=rawCard(rows,c),expect=pair(c,restore),target=pair(c,!restore);
+          const current=rawCard(rows,c,j.x.s.room),expect=pair(c,restore),target=pair(c,!restore);
           if(verify){ensure(equalPair(current,target),'저장된 '+groups[k]+'의 제목 또는 본문이 다릅니다. 백업을 확인하세요.');continue;}
           if(restore&&equalPair(current,target))continue;
           ensure(equalPair(current,expect),mismatch);
@@ -4350,7 +4380,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       for(const c of todo){
         guard(j,true);
         const rows=await fetchType(j,c.kind);
-        ensure(equalPair(rawCard(rows,c),pair(c,restore)),mismatch);
+        ensure(equalPair(rawCard(rows,c,j.x.s.room),pair(c,restore)),mismatch);
         guard(j,true);
         if(j.done&&j.done%3===0)await head(j);
         const target=pair(c,!restore);
@@ -4441,7 +4471,7 @@ button.rmInfo:focus-visible{outline:2px solid var(--link);outline-offset:1px}
       const presentShort=snap.cards.filter(c=>c.kind===0);
       const ids=new Set(presentShort.map(c=>c.id));
       const historical=snap.original.shortTerm.filter(r=>!ids.has(cardID(r))&&generatedCard(r)&&
-        (r.isCurrentTurn===false||r.isNew===false||!canEdit(r))).map(referenceCard).filter(Boolean);
+        (!fieldsMatch(r,x.s.room)||r.isCurrentTurn===false||r.isNew===false||!canEdit(r))).map(referenceCard).filter(Boolean);
       const lastSeen=read(x,'alerts',[]).find(v=>v!==j.group);
       const verified=old&&old.head!==j.head&&old.group!==j.group&&(!lastSeen||old.group===lastSeen)&&['complete','restored'].includes(old.phase)
         ?old.cards.filter(c=>c.kind===0).map(c=>referenceCard(pair(c,!old.restored))).filter(Boolean):[];
